@@ -267,9 +267,15 @@ file=@recibos_demo.pdf
   "signature_count": 1,
   "checks": {
     "storage": {"status": "valid", "message": "El archivo existe en el almacenamiento."},
+    "database_record": {"status": "valid", "message": "El documento figura firmado en DB y tiene las fechas requeridas."},
     "database_hash": {"status": "valid", "message": "El SHA-256 coincide con el registro actual del documento."},
     "seal_hash": {"status": "valid", "message": "El hash del sello coincide con el archivo."},
     "evidence_hash": {"status": "valid", "message": "El hash de la evidencia de firma coincide con el archivo."},
+    "signature_records": {
+      "status": "valid",
+      "message": "Los registros básicos de firma están presentes.",
+      "details": ["Se analizaron 1 sello(s), 1 evento(s) de firma y 1 entrada(s) de auditoría."]
+    },
     "database_evidence": {
       "status": "valid",
       "message": "La evidencia de firma coincide con los registros de DB.",
@@ -301,7 +307,7 @@ file=@recibos_demo.pdf
 }
 ```
 
-`integrity_status` puede ser `green`, `yellow` o `red`. Antes de validar con PyHanko, el servidor analiza la continuidad de hashes en `signature_events`, su relación con `signature_evidence`, los hashes de los sellos y la disponibilidad e integridad de las imágenes de firma. Luego valida cada firma PDF con el contexto de confianza configurado, y coteja fingerprint y número de serie contra la evidencia de DB. `red` indica una inconsistencia comprobable, como archivo ausente, hashes discordantes o firma inválida; `yellow` representa evidencia incompleta, validación no concluyente, certificado no confiable o un documento legacy firmado hasta el 20/11/2026 inclusive. La clasificación legacy no oculta discrepancias reales. La descarga indicada conserva los controles de autenticación y permisos del endpoint.
+`integrity_status` puede ser `green`, `yellow` o `red`. Las comprobaciones básicas de DB se muestran siempre: estado/fechas del documento, hash actual, sellos, eventos de firma y auditoría disponibles. Después se revisa la evidencia legal detallada (`signature_evidence`), la continuidad de hashes, los archivos de firma visual y cada firma PDF con PyHanko; los fingerprints y números de serie se cotejan cuando están registrados en DB. La ausencia de evidencia detallada no omite las comprobaciones básicas, pero se informa como evidencia incompleta. `red` indica una inconsistencia comprobable, como archivo ausente, hashes discordantes o firma inválida; `yellow` representa evidencia incompleta, validación no concluyente, certificado no confiable o un documento legacy firmado hasta el 20/11/2026 inclusive. La clasificación legacy no oculta discrepancias reales. La descarga indicada conserva los controles de autenticación y permisos del endpoint.
 
 ## 8. Errores comunes
 

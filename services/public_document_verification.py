@@ -23,7 +23,9 @@ from services.public_integrity import (
     LEGACY_SIGNATURE_CUTOFF,
     _sha256,
     _later_than,
+    analyze_document_record,
     analyze_receipt_evidence,
+    analyze_receipt_signature_records,
     classify_integrity,
     correlate_pdf_certificates,
     is_legacy_document,
@@ -673,6 +675,8 @@ def verify_public_document(db: Session, public_id: str) -> Optional[Dict[str, An
         latest_evidence = None
 
     checks = {}
+    database_record_check = analyze_document_record(document, signed_at)
+    checks["database_record"] = database_record_check
     actual_hash = None
     signature_result = {
         "status": "unavailable",
@@ -844,6 +848,13 @@ def verify_public_document(db: Session, public_id: str) -> Optional[Dict[str, An
                 db_analysis["status"] = "warning"
             db_analysis["details"].extend(image_check["details"])
             evidence = latest_evidence
+            signature_records_check = analyze_receipt_signature_records(
+                seals=seal_rows,
+                signature_events=event_rows,
+                audit_events=audit_rows,
+                evidence_status=db_analysis["status"],
+            )
+            checks["signature_records"] = signature_records_check
         else:
             db_analysis = _analyze_legajo_database_evidence(
                 db,
@@ -945,6 +956,10 @@ def verify_public_document(db: Session, public_id: str) -> Optional[Dict[str, An
             legacy=legacy,
             database_evidence_status=db_analysis["status"],
             certificate_status=certificate_check["status"],
+            database_record_status=database_record_check["status"],
+            signature_records_status=checks.get(
+                "signature_records", {}
+            ).get("status", "not_applicable"),
         )
 
         audit_verification_id = (

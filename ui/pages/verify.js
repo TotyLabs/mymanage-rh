@@ -26,7 +26,9 @@ function renderError(container, message) {
 function renderResult(container, result) {
   const labels = {
     storage: '¿Está disponible el archivo?',
+    database_record: '¿El sistema registra el documento como firmado?',
     database_hash: '¿Coincide el archivo con el registro?',
+    signature_records: '¿Quedaron registradas las firmas?',
     seal_hash: '¿Está la firma vinculada al documento?',
     evidence_hash: '¿Coincide el registro de la firma?',
     database_evidence: '¿Coinciden los datos de la firma?',
@@ -45,10 +47,20 @@ function renderResult(container, result) {
         failed: 'No se encontró el archivo o no tiene un formato válido.',
         unknown: 'El archivo existe, pero no se pudo leer para comprobarlo.',
       },
+      database_record: {
+        valid: 'El sistema registra el documento como firmado y guarda las fechas requeridas.',
+        warning: 'Faltan datos básicos de firma en el registro del documento.',
+        failed: 'El registro del sistema no indica que el documento esté firmado.',
+      },
       database_hash: {
         valid: 'El documento coincide con el registro del sistema.',
         failed: 'El documento no coincide con el registro del sistema.',
         unknown: 'No se pudo comparar el documento con el registro.',
+      },
+      signature_records: {
+        valid: 'Se encontraron sellos y registros de firma o auditoría asociados.',
+        warning: 'Falta algún sello o registro de firma en el historial.',
+        failed: 'Hay contradicciones entre los registros de firma.',
       },
       seal_hash: {
         valid: 'La marca de firma coincide con el documento o con una versión registrada.',

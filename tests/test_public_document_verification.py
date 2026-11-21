@@ -4,7 +4,9 @@ from datetime import date, datetime, timezone
 import pytest
 
 from services.public_integrity import (
+    analyze_document_record,
     analyze_receipt_evidence,
+    analyze_receipt_signature_records,
     classify_integrity,
     correlate_pdf_certificates,
     is_legacy_document,
@@ -30,6 +32,8 @@ CERTIFICATE_FINGERPRINT = "A" * 64
         ({"legacy": True}, "yellow"),
         ({"seal_hash_status": "historical"}, "yellow"),
         ({"evidence_hash_status": "historical"}, "yellow"),
+        ({"database_record_status": "failed"}, "red"),
+        ({"signature_records_status": "warning"}, "yellow"),
         ({}, "green"),
     ],
 )
@@ -62,6 +66,39 @@ def test_classify_integrity_marks_inconsistent_database_evidence_red():
         legacy=False,
         database_evidence_status="failed",
     ) == "red"
+
+
+def test_document_record_checks_signed_state_and_required_signing_dates():
+    valid = analyze_document_record({
+        "status": "signed",
+        "signed_at": datetime(2026, 11, 21, tzinfo=timezone.utc),
+        "requires_employee": True,
+        "employee_signed_at": datetime(2026, 11, 21, tzinfo=timezone.utc),
+        "requires_employer": True,
+        "employer_signed_at": datetime(2026, 11, 21, tzinfo=timezone.utc),
+    })
+    missing_role_date = analyze_document_record({
+        "status": "signed",
+        "signed_at": datetime(2026, 11, 21, tzinfo=timezone.utc),
+        "requires_employee": True,
+    })
+    unsigned = analyze_document_record({"status": "pending"})
+
+    assert valid["status"] == "valid"
+    assert missing_role_date["status"] == "warning"
+    assert unsigned["status"] == "failed"
+
+
+def test_basic_signature_records_cover_simple_sign_without_detailed_evidence():
+    result = analyze_receipt_signature_records(
+        seals=[{"seal_id": "SEAL-TEST"}],
+        signature_events=[],
+        audit_events=[{"action": "SIMPLE_SIGN"}],
+        evidence_status="warning",
+    )
+
+    assert result["status"] == "valid"
+    assert "1 sello(s)" in result["details"][0]
 
 
 def test_receipt_evidence_links_database_record_to_event_and_seal():

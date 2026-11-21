@@ -24,6 +24,8 @@ def classify_integrity(
     legacy: bool,
     database_evidence_status: str = "not_applicable",
     certificate_status: str = "not_applicable",
+    database_record_status: str = "not_applicable",
+    signature_records_status: str = "not_applicable",
 ) -> str:
     if (
         file_status == "failed"
@@ -32,6 +34,8 @@ def classify_integrity(
         or evidence_hash_status == "failed"
         or database_evidence_status == "failed"
         or certificate_status == "failed"
+        or database_record_status == "failed"
+        or signature_records_status == "failed"
         or signature_status == "invalid"
         or (signature_status == "missing" and not legacy)
     ):
@@ -43,10 +47,90 @@ def classify_integrity(
         or evidence_hash_status not in {"valid", "not_applicable"}
         or database_evidence_status not in {"valid", "not_applicable"}
         or certificate_status not in {"valid", "not_applicable"}
+        or database_record_status not in {"valid", "not_applicable"}
+        or signature_records_status not in {"valid", "not_applicable"}
         or signature_status != "valid"
     ):
         return "yellow"
     return "green"
+
+
+def analyze_document_record(
+    document: Dict[str, Any],
+    signed_at: Any = None,
+) -> Dict[str, Any]:
+    failures = []
+    warnings = []
+    status = str(document.get("status") or "").strip().lower()
+    marked_signed = status == "signed" or bool(document.get("is_signed")) or bool(
+        document.get("document_locked")
+    )
+    if not marked_signed:
+        failures.append("El registro del recibo no indica que esté firmado.")
+
+    if not signed_at and not document.get("signed_at"):
+        warnings.append("El registro no tiene fecha general de firma.")
+    for role, required_field, signed_field, label in (
+        ("employee", "requires_employee", "employee_signed_at", "empleado"),
+        ("employer", "requires_employer", "employer_signed_at", "empleador"),
+    ):
+        if document.get(required_field) is True and not document.get(signed_field):
+            warnings.append(f"El registro no tiene fecha de firma del {label}.")
+
+    result_status = "failed" if failures else "warning" if warnings else "valid"
+    details = failures + warnings or ["El recibo figura firmado y conserva sus fechas de firma."]
+    return {
+        "status": result_status,
+        "message": (
+            "El registro del documento en DB no indica una firma completada."
+            if result_status == "failed"
+            else "Al registro del documento le faltan datos básicos de firma."
+            if result_status == "warning"
+            else "El documento figura firmado en DB y tiene las fechas requeridas."
+        ),
+        "details": details,
+    }
+
+
+def analyze_receipt_signature_records(
+    *,
+    seals: Iterable[Dict[str, Any]],
+    signature_events: Iterable[Dict[str, Any]],
+    audit_events: Iterable[Dict[str, Any]],
+    evidence_status: str,
+) -> Dict[str, Any]:
+    seals = list(seals)
+    signature_events = list(signature_events)
+    audit_events = list(audit_events)
+    failures = []
+    warnings = []
+
+    if evidence_status == "failed":
+        failures.append("Se detectó una contradicción en los hashes o registros de firma.")
+    if not seals:
+        warnings.append("No se encontró un sello de firma asociado al recibo.")
+    if not signature_events and not audit_events:
+        warnings.append("No se encontró un evento de firma ni una entrada de auditoría.")
+
+    result_status = "failed" if failures else "warning" if warnings else "valid"
+    details = [
+        f"Se analizaron {len(seals)} sello(s), {len(signature_events)} evento(s) de firma y "
+        f"{len(audit_events)} entrada(s) de auditoría."
+    ]
+    details.extend(failures or warnings)
+    if result_status == "valid":
+        details.append("Hay registros básicos de firma asociados y no se detectaron contradicciones.")
+    return {
+        "status": result_status,
+        "message": (
+            "Los registros básicos de firma presentan inconsistencias."
+            if result_status == "failed"
+            else "Faltan registros básicos de firma."
+            if result_status == "warning"
+            else "Los registros básicos de firma están presentes."
+        ),
+        "details": details,
+    }
 
 
 def _sha256(value: Any) -> Optional[str]:
