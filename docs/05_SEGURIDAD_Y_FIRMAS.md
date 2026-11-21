@@ -91,6 +91,8 @@ GET /api/receipts/v/{seal_id}
 
 El sello QR apunta a `/v/{seal_id}` y muestra siempre las comprobaciones básicas disponibles: estado y fechas del documento en DB, presencia del archivo, coincidencia de su hash, sellos, eventos de firma y auditoría. También revisa la evidencia de firma detallada cuando existe y el resultado de PyHanko para cada firma PDF. La validación utiliza la raíz de confianza configurada cuando está disponible y coteja los certificados incrustados con el fingerprint y número de serie registrados cuando esos datos existen. La falta de evidencia detallada se informa sin omitir las comprobaciones básicas. En los legajos se revisan además el PDF de origen y los hashes del registro de firma visual y del sello. La respuesta pública no expone nombre, DNI ni datos salariales del firmante.
 
+El enlace requiere sesión y sólo puede consultarlo el empleado vinculado al recibo o legajo, o un administrador de la misma empresa. No se valida ni se expone el documento a usuarios de otra organización o empleados no vinculados.
+
 El QR no permite descargar el recibo sin autorización. La opción de descarga conserva la autenticación y los permisos del endpoint del tipo de documento.
 
 ## 8. Identidad del firmante

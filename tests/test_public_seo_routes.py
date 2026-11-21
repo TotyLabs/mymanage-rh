@@ -80,7 +80,7 @@ def test_public_pages_are_prerendered_with_matching_seo_metadata():
         assert '<meta name="twitter:image" content="https://mymanagerh.com/ui/assets/social/mymanagerh-social-card.png"' in response.text
         assert response.text.count('rel="canonical"') == 1
         assert response.text.count('name="description"') == 1
-        assert '<script type="module" src="app.js?v=137"></script>' in response.text
+        assert '<script type="module" src="app.js?v=139"></script>' in response.text
         assert 'lang="es-AR"' in response.text
 
         schema_match = re.search(

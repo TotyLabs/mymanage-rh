@@ -6,7 +6,7 @@ import { tosAcceptance } from './tos-acceptance.js?v=123';
 import { ROUTES } from './constants.js?v=123';
 import { clearPageSchema, getLegalDocumentRoute, updatePageSeo } from './seo.js?v=2';
 
-const VERSION = '137'; // Refresh public verification labels
+const VERSION = '139'; // Simplify public verification result
 
 const loadPage = (page) => import(`./pages/${page}.js?v=${VERSION}`);
 

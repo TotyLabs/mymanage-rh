@@ -85,7 +85,7 @@ Notas: el sistema registra intentos fallidos, puede bloquear temporalmente la cu
 | `POST` | `/api/receipts/bulk-delete` | Eliminación masiva controlada. | Admin |
 | `POST` | `/api/receipts/{receipt_id}/payment-receipt` | Adjunta comprobante de pago. | Admin |
 | `GET` | `/api/receipts/{receipt_id}/payment-receipt` | Descarga comprobante de pago. | Autenticado con autorización |
-| `GET` | `/api/receipts/v/{seal_id}` | Verifica storage físico, hashes registrados y firma PDF con PyHanko. | Público, 30/minuto |
+| `GET` | `/api/receipts/v/{seal_id}` | Verifica storage físico, hashes registrados y firma PDF con PyHanko. | Empleado vinculado o empresa del empleado, 30/minuto |
 
 ### 5.3 Firma
 

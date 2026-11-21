@@ -1,7 +1,12 @@
 import hashlib
+import os
 from datetime import date, datetime, timezone
 
 import pytest
+from fastapi import HTTPException
+
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-public-verification")
+os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
 
 from services.public_integrity import (
     analyze_document_record,
@@ -11,6 +16,7 @@ from services.public_integrity import (
     correlate_pdf_certificates,
     is_legacy_document,
 )
+from services.public_document_verification import authorize_public_document_access
 
 
 SOURCE_HASH = "1" * 64
@@ -244,4 +250,81 @@ def test_pdf_certificate_is_compared_to_database_evidence():
             "certificate_serial": "1234",
         }],
     )["status"] == "failed"
+
+
+def test_public_verification_access_allows_linked_employee():
+    resolved = {
+        "document_type": "recibo",
+        "document": {
+            "organization_id": "org-1",
+            "employee_id": "employee-1",
+            "source": "payroll",
+        },
+    }
+
+    authorize_public_document_access(
+        resolved,
+        {
+            "id": "user-1",
+            "role": "employee",
+            "employee_id": "employee-1",
+            "organization_id": "org-1",
+        },
+    )
+
+
+def test_public_verification_access_rejects_unlinked_employee_and_other_org():
+    resolved = {
+        "document_type": "recibo",
+        "document": {
+            "organization_id": "org-1",
+            "employee_id": "employee-1",
+            "source": "payroll",
+        },
+    }
+
+    with pytest.raises(HTTPException) as unlinked:
+        authorize_public_document_access(
+            resolved,
+            {
+                "id": "user-2",
+                "role": "employee",
+                "employee_id": "employee-2",
+                "organization_id": "org-1",
+            },
+        )
+    assert unlinked.value.status_code == 403
+
+    with pytest.raises(HTTPException) as other_org:
+        authorize_public_document_access(
+            resolved,
+            {
+                "id": "user-1",
+                "role": "employee",
+                "employee_id": "employee-1",
+                "organization_id": "org-2",
+            },
+        )
+    assert other_org.value.status_code == 403
+
+
+def test_public_verification_access_allows_company_admin_only_in_its_org():
+    resolved = {
+        "document_type": "legajo",
+        "document": {
+            "organization_id": "org-1",
+            "employee_id": "employee-1",
+        },
+    }
+
+    authorize_public_document_access(
+        resolved,
+        {"id": "admin-1", "role": "admin", "organization_id": "org-1"},
+    )
+
+    with pytest.raises(HTTPException):
+        authorize_public_document_access(
+            resolved,
+            {"id": "admin-2", "role": "admin", "organization_id": "org-2"},
+        )
 

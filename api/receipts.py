@@ -53,7 +53,11 @@ from services.signature_file_service import (
     encrypt_signed_pdf_result,
     persist_signed_pdf_encryption_metadata,
 )
-from services.public_document_verification import verify_public_document
+from services.public_document_verification import (
+    authorize_public_document_access,
+    resolve_public_document,
+    verify_public_document,
+)
 from models.receipts import Receipt
 from models.tables import Organization, UserSignature
 
@@ -1904,10 +1908,15 @@ async def verify_seal(
     seal_id: str,
     request: Request,
     db: Session = Depends(get_db),
+    user=Depends(require_auth),
 ):
     """
     Public endpoint to verify document storage, recorded hashes and PDF signatures.
     """
+    resolved = resolve_public_document(db, seal_id)
+    if not resolved:
+        raise HTTPException(404, "seal_not_found")
+    authorize_public_document_access(resolved, user)
     result = verify_public_document(db, seal_id)
     if not result:
         raise HTTPException(404, "seal_not_found")

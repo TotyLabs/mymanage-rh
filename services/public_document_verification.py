@@ -52,6 +52,7 @@ def _legajo_row(db: Session, document_id: str, organization_id: Optional[str] = 
     row = db.execute(
         text("""
             SELECT s.id::text AS id, s.organization_id::text AS organization_id,
+                   s.employee_id::text AS employee_id,
                    s.signed_pdf_path AS path, s.signed_pdf_sha256 AS hash,
                    s.source_pdf_path, s.source_pdf_sha256, s.signature_hash,
                    s.seal_id, s.signed_by_user_id::text AS signed_by_user_id,
@@ -66,6 +67,49 @@ def _legajo_row(db: Session, document_id: str, organization_id: Optional[str] = 
     if row and row["status"] == "signed" and row["path"]:
         return dict(row)
     return None
+
+
+def authorize_public_document_access(
+    resolved: Dict[str, Any],
+    user: Dict[str, Any],
+) -> None:
+    document = resolved["document"]
+    role = str(user.get("role") or "").lower()
+    user_org = str(user.get("organization_id") or "")
+    document_org = str(document.get("organization_id") or "")
+
+    if not user_org or user_org != document_org:
+        raise HTTPException(403, "access_denied_org_boundary")
+
+    if role == "admin":
+        return
+
+    if role != "employee":
+        raise HTTPException(403, "access_denied")
+
+    if resolved["document_type"] == "legajo":
+        linked_employee_id = str(document.get("employee_id") or "")
+        signer_user_id = str(document.get("signed_by_user_id") or "")
+        if (
+            linked_employee_id
+            and str(user.get("employee_id") or "") == linked_employee_id
+        ) or (
+            signer_user_id
+            and str(user.get("id") or "") == signer_user_id
+        ):
+            return
+        raise HTTPException(403, "access_denied_not_your_document")
+
+    if document.get("source") == "enterprise":
+        if str(document.get("employee_id") or "") == str(user.get("id") or ""):
+            return
+    elif (
+        str(document.get("employee_id") or "")
+        == str(user.get("employee_id") or "")
+    ):
+        return
+
+    raise HTTPException(403, "access_denied_not_your_document")
 
 
 def _resolve_document(db: Session, public_id: str) -> Optional[Dict[str, Any]]:
@@ -171,6 +215,10 @@ def _resolve_document(db: Session, public_id: str) -> Optional[Dict[str, Any]]:
         "seal": None,
         "verification_id": verification_id or document.get("verification_id"),
     }
+
+
+def resolve_public_document(db: Session, public_id: str) -> Optional[Dict[str, Any]]:
+    return _resolve_document(db, public_id)
 
 
 def _sha256_file(path: Path) -> str:
