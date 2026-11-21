@@ -1,3 +1,5 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import re
@@ -178,6 +180,16 @@ def _sha256_file(path: Path) -> str:
 
 
 def _validate_pdf_signatures(path: Path) -> Dict[str, Any]:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return _validate_pdf_signatures_without_event_loop(path)
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(_validate_pdf_signatures_without_event_loop, path).result()
+
+
+def _validate_pdf_signatures_without_event_loop(path: Path) -> Dict[str, Any]:
     try:
         from pyhanko.pdf_utils.reader import PdfFileReader
         from pyhanko.sign.validation import validate_pdf_signature

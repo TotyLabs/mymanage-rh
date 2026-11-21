@@ -1,3 +1,4 @@
+import asyncio
 import io
 import os
 from datetime import datetime, timedelta, timezone
@@ -190,6 +191,29 @@ def test_public_verifier_reports_each_embedded_signature_and_certificate(tmp_pat
     assert all(signature["certificate_fingerprint"] for signature in result["signatures"])
     assert all(signature["certificate_serial"] for signature in result["signatures"])
     assert all(signature["timestamp_status"] == "not_present" for signature in result["signatures"])
+
+
+def test_public_verifier_runs_from_async_endpoint_context(tmp_path):
+    signer = _test_signer(tmp_path)
+    employer_signed = _sign_revision(
+        _minimal_pdf(),
+        "employer",
+        signer,
+        prepare_next_signer=True,
+        next_signer_field_box=(30, 600, 210, 760),
+    )
+    final_pdf = _sign_revision(employer_signed, "employee", signer)
+    path = tmp_path / "async-public-verification.pdf"
+    path.write_bytes(final_pdf)
+
+    async def verify():
+        return _validate_pdf_signatures(path)
+
+    result = asyncio.run(verify())
+
+    assert result["count"] == 2
+    assert all(signature["intact"] is True for signature in result["signatures"])
+    assert all(signature["valid"] is True for signature in result["signatures"])
 
 
 def test_timestamp_validation_error_preserves_signature_result(tmp_path, monkeypatch):
