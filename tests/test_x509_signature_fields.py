@@ -191,6 +191,44 @@ def test_public_verifier_reports_each_embedded_signature_and_certificate(tmp_pat
     assert all(signature["certificate_serial"] for signature in result["signatures"])
     assert all(signature["timestamp_status"] == "not_present" for signature in result["signatures"])
 
+
+def test_timestamp_validation_error_preserves_signature_result(tmp_path, monkeypatch):
+    signer = _test_signer(tmp_path)
+    signed_pdf = _sign_revision(_minimal_pdf(), "employee", signer)
+    path = tmp_path / "timestamp-validation-error.pdf"
+    path.write_bytes(signed_pdf)
+
+    class Status:
+        intact = True
+        valid = True
+        trusted = True
+        docmdp_ok = True
+        signing_cert = None
+        signer_cert = None
+
+        @property
+        def timestamp_validity(self):
+            raise RuntimeError("timestamp validation failed")
+
+    monkeypatch.setattr(
+        "pyhanko.sign.validation.validate_pdf_signature",
+        lambda *args, **kwargs: Status(),
+    )
+    monkeypatch.setattr(
+        "services.x509_service.get_validation_context_and_root",
+        lambda: (None, None),
+    )
+
+    result = _validate_pdf_signatures(path)
+
+    assert result["count"] == 1
+    assert result["status"] == "untrusted"
+    assert result["signatures"][0]["intact"] is True
+    assert result["signatures"][0]["valid"] is True
+    assert result["signatures"][0]["trusted"] is True
+    assert result["signatures"][0]["timestamp_status"] == "unavailable"
+
+
 def test_visual_employee_seal_is_added_inside_certified_signature_field(tmp_path):
     signer = _test_signer(tmp_path)
 

@@ -204,6 +204,25 @@ def _validate_pdf_signatures(path: Path) -> Dict[str, Any]:
                         signer_validation_context=validation_context,
                         ts_validation_context=validation_context,
                     )
+                    timestamp_status = "not_present"
+                    try:
+                        timestamp_validity = getattr(status, "timestamp_validity", None)
+                        if timestamp_validity is not None:
+                            if (
+                                getattr(timestamp_validity, "intact", False) is False
+                                or getattr(timestamp_validity, "valid", False) is False
+                            ):
+                                timestamp_status = "invalid"
+                            elif getattr(timestamp_validity, "trusted", False) is not True:
+                                timestamp_status = "untrusted"
+                            else:
+                                timestamp_status = "valid"
+                    except Exception:
+                        logger.exception(
+                            "public_verification.pdf_timestamp_validation_failed"
+                        )
+                        timestamp_status = "unavailable"
+
                     certificate = (
                         getattr(status, "signing_cert", None)
                         or getattr(status, "signer_cert", None)
@@ -218,18 +237,6 @@ def _validate_pdf_signatures(path: Path) -> Dict[str, Any]:
                         if certificate is not None
                         else None
                     )
-                    timestamp_validity = getattr(status, "timestamp_validity", None)
-                    timestamp_status = "not_present"
-                    if timestamp_validity is not None:
-                        if (
-                            getattr(timestamp_validity, "intact", False) is False
-                            or getattr(timestamp_validity, "valid", False) is False
-                        ):
-                            timestamp_status = "invalid"
-                        elif getattr(timestamp_validity, "trusted", False) is not True:
-                            timestamp_status = "untrusted"
-                        else:
-                            timestamp_status = "valid"
                     results.append({
                         "field_name": str(signature.field_name),
                         "intact": bool(status.intact),
