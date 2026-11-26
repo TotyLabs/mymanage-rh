@@ -14,25 +14,25 @@ export const docsContent = {
     id: 'tos',
     title: 'Términos y Condiciones de MyManageRH',
     version: '1.0',
-    lastUpdated: '2026-09-27',
-    effectiveDate: '[COMPLETAR: fecha de entrada en vigencia]',
+    lastUpdated: '2026-11-25',
+    effectiveDate: '23 de noviembre de 2026',
     category: 'Legal',
     html: `
       ${renderSections([
         ['tos-01-introduccion', '1. Introducción y aceptación', `
           <p>Estos Términos y Condiciones (los <strong>Términos</strong>) regulan el acceso y uso de MyManageRH. El Servicio está dirigido principalmente a organizaciones que administran información laboral y a las personas que esas organizaciones autorizan a utilizarlo.</p>
           <p>La persona que acepta en nombre de una organización declara tener facultades suficientes para obligarla. La aceptación puede realizarse mediante un mecanismo electrónico de la Plataforma; la fecha, versión y evento de aceptación podrán quedar registrados. Cada Usuario también debe respetar las reglas de uso que le sean aplicables. El uso de un documento o una firma no implica, por sí solo, que el Usuario acepte obligaciones laborales distintas de las expresamente informadas.</p>
-          <p>Los Términos se complementan, según corresponda, con la orden comercial, el contrato SaaS, el acuerdo de tratamiento de datos (DPA) y la <a href="/ui/?page=privacy">Política de Privacidad de MyManageRH</a>. Si existe una contradicción, prevalecerá el documento específico firmado para la contratación respecto de su objeto, salvo normas imperativas. Las modificaciones se rigen por la sección 29.</p>
+          <p>Los Términos se complementan, según corresponda, con la orden comercial, el contrato SaaS, el acuerdo de tratamiento de datos (DPA) y la <a href="/politica-de-privacidad">Política de Privacidad de MyManageRH</a>. Si existe una contradicción, prevalecerá el documento específico firmado para la contratación respecto de su objeto, salvo normas imperativas. Las modificaciones se rigen por la sección 29.</p>
           <p>Quien no tenga capacidad legal para aceptar estos Términos no debe crear una Cuenta ni aceptar en nombre de otra persona u organización sin autorización.</p>
         `],
         ['tos-02-identificacion', '2. Identificación de MyManageRH', `
-          <p>MyManageRH es el proveedor y nombre bajo el que se ofrece el Servicio. Los datos de la persona jurídica que lo opera deben completarse antes de publicar:</p>
+          <p>MyManageRH es un software de gestión desarrollado y prestado por personas humanas. Los titulares son Facundo Scandroli y Luciano Scandroli.</p>
           <ul>
-            <li><strong>Titular y operador legal:</strong> [COMPLETAR: razón social y tipo societario responsable de MyManageRH].</li>
-            <li><strong>CUIT:</strong> [COMPLETAR: CUIT].</li>
-            <li><strong>Domicilio legal:</strong> [COMPLETAR: domicilio constituido].</li>
-            <li><strong>Contacto general y soporte:</strong> [COMPLETAR: correo o formulario operativo].</li>
-            <li><strong>Contacto legal:</strong> [COMPLETAR: canal para notificaciones legales].</li>
+            <li><strong>Personas que prestan el servicio:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>CUIT:</strong> no corresponde, porque no se informa una sociedad ni entidad jurídica como titular.</li>
+            <li><strong>Domicilio legal:</strong> no se publica en esta sección. Para solicitarlo o tramitar una notificación formal, utilizá <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
+            <li><strong>Contacto general y soporte:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
+            <li><strong>Consultas legales:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
           </ul>
         `],
         ['tos-03-definiciones', '3. Definiciones', `
@@ -85,7 +85,7 @@ export const docsContent = {
         ['tos-10-datos-cliente', '10. Datos y contenido del Cliente', `
           <p>Los Datos del Cliente no pasan a ser propiedad de MyManageRH. El Cliente conserva los derechos que tenga sobre esos datos y es responsable de su origen, exactitud, legalidad, base de tratamiento y contenido.</p>
           <p>El Cliente concede a MyManageRH únicamente la autorización limitada, no exclusiva y vigente durante la prestación del Servicio para alojar, reproducir, transmitir, organizar y procesar los Datos del Cliente en la medida técnica necesaria para operar las funciones contratadas, cumplir instrucciones documentadas y proteger el Servicio. Esta autorización no habilita usos publicitarios, venta de datos ni entrenamiento de modelos con Datos del Cliente.</p>
-          <p>El Cliente puede solicitar acceso, corrección, exportación o eliminación mediante las funciones disponibles o el canal de soporte. Formato, alcance y plazo de exportación: [COMPLETAR: procedimiento de exportación]. La eliminación puede estar sujeta a obligaciones legales, instrucciones, litigios y copias de respaldo según la Política de Privacidad y el DPA.</p>
+          <p>El Cliente puede solicitar acceso, corrección, exportación o eliminación mediante las funciones disponibles o el canal de soporte. Las solicitudes de exportación se gestionan por <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>; la documentación de usuarios se entrega en PDF y la información empresarial puede exportarse en Excel (.xlsx). El equipo verifica la autorización antes de entregar los datos. La eliminación puede estar sujeta a obligaciones legales, instrucciones, litigios y copias de respaldo según la Política de Privacidad.</p>
         `],
         ['tos-11-documentos', '11. Documentos y gestión documental', `
           <p>El Cliente es responsable del contenido, versión, destinatarios, período, legibilidad y exactitud de los Documentos. Debe revisarlos antes de cargarlos, generarlos, distribuirlos o pedir una firma.</p>
@@ -110,7 +110,7 @@ export const docsContent = {
           <p>Los cambios de precio deben notificarse según el contrato y la normativa aplicable. Las consecuencias de una falta de pago, incluidos intereses, suspensión o terminación, serán las expresamente pactadas y no podrán desconocer derechos inderogables.</p>
         `],
         ['tos-16-promociones', '16. Pruebas gratuitas y promociones', `
-          <p>No se establecen aquí pruebas gratuitas ni promociones generales. Si se ofrece una prueba o promoción, sus condiciones, duración, alcance, requisitos de conversión a un Plan pago y forma de cancelación deberán informarse antes de su aceptación. [COMPLETAR: confirmar si existen ofertas vigentes y dónde se publican sus condiciones].</p>
+          <p>No existen pruebas gratuitas ni promociones generales vigentes. Si se ofrece una prueba o promoción en el futuro, sus condiciones, duración, alcance, conversión a un Plan pago y forma de cancelación se informarán antes de su aceptación.</p>
         `],
         ['tos-17-disponibilidad', '17. Disponibilidad y mantenimiento', `
           <p>MyManageRH adoptará esfuerzos razonables para operar el Servicio, pero no promete disponibilidad ininterrumpida ni un porcentaje de disponibilidad, salvo que un SLA escrito y firmado establezca expresamente ese compromiso.</p>
@@ -118,7 +118,7 @@ export const docsContent = {
         `],
         ['tos-18-soporte', '18. Soporte', `
           <p>El soporte se presta por los canales y dentro del alcance indicados en el Plan o contrato. No se prometen horarios ni tiempos de respuesta generales en estos Términos.</p>
-          <ul><li><strong>Canal:</strong> [COMPLETAR: correo, formulario o portal operativo].</li><li><strong>Horario y tiempos comprometidos, si existen:</strong> [COMPLETAR: según Plan o SLA firmado].</li></ul>
+          <ul><li><strong>Canal:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li><li><strong>Horario:</strong> lunes a viernes, de 12:00 a 20:00, hora argentina (UTC-3). No existe un SLA ni un plazo contractual garantizado de respuesta.</li></ul>
           <p>El Cliente debe aportar información suficiente para diagnosticar una consulta y evitar incluir datos personales innecesarios.</p>
         `],
         ['tos-19-seguridad', '19. Seguridad', `
@@ -131,14 +131,14 @@ export const docsContent = {
         `],
         ['tos-21-terceros', '21. Integraciones y servicios de terceros', `
           <p>El Servicio puede conectarse con proveedores o sistemas externos para infraestructura, correo, SMS, almacenamiento, autenticación u otras funciones. La integración efectiva depende de la configuración y el Plan; los proveedores pueden tener términos y políticas propios.</p>
-          <p>MyManageRH no controla los sistemas de terceros ni garantiza su disponibilidad. El uso de una integración no amplía las finalidades de tratamiento descritas en la Política de Privacidad. Inventario vigente: [COMPLETAR: URL o anexo de proveedores, finalidades y ubicaciones].</p>
+          <p>MyManageRH no controla los sistemas de terceros ni garantiza su disponibilidad. El uso de una integración no amplía las finalidades de tratamiento descritas en la Política de Privacidad. Entre los proveedores informados se encuentran Contabo para infraestructura, Mesi Hosting para alojamiento administrativo y servicios asociados, Amazon SES integrado a través de Mesi Hosting para el envío de correos electrónicos, y Hostinger para administración del dominio.</p>
         `],
         ['tos-22-confidencialidad', '22. Confidencialidad', `
           <p>Cada parte debe proteger la información no pública recibida de la otra y utilizarla solo para la relación contractual. No es confidencial la información pública sin incumplimiento, previamente conocida de forma legítima, recibida de un tercero autorizado o cuya divulgación exija la ley.</p>
           <p>Quien reciba una solicitud legal de divulgación procurará informar a la otra parte cuando la ley lo permita y limitar la entrega a lo requerido. Los Datos Personales también se rigen por la Política de Privacidad y, cuando corresponda, el DPA.</p>
         `],
         ['tos-23-privacidad', '23. Privacidad y datos personales', `
-          <p>El tratamiento de datos personales se describe en la <a href="/ui/?page=privacy">Política de Privacidad de MyManageRH</a>. Para datos laborales que MyManageRH procesa siguiendo instrucciones del Cliente, las partes deben documentar sus roles y obligaciones en el DPA aplicable. Esta sección no reemplaza esos documentos.</p>
+          <p>El tratamiento de datos personales se describe en la <a href="/politica-de-privacidad">Política de Privacidad de MyManageRH</a>. Para datos laborales que MyManageRH procesa siguiendo instrucciones del Cliente, las partes deben documentar sus roles y obligaciones en el DPA aplicable. Esta sección no reemplaza esos documentos.</p>
         `],
         ['tos-24-suspension', '24. Suspensión', `
           <p>MyManageRH podrá limitar o suspender temporalmente una Cuenta, función u Organización cuando sea razonablemente necesario para responder a una orden legal, riesgo de seguridad, acceso no autorizado, uso ilícito, incumplimiento material o falta de pago cuando esté pactada.</p>
@@ -146,7 +146,7 @@ export const docsContent = {
         `],
         ['tos-25-terminacion', '25. Terminación', `
           <p>El Cliente puede terminar el Servicio conforme a su contrato u orden comercial. MyManageRH puede terminarlo por incumplimiento material no subsanado, imposibilidad legal de continuar o los supuestos expresamente pactados, con aviso y oportunidad de subsanar cuando corresponda.</p>
-          <p>Al terminar, se deshabilitarán los accesos según el proceso aplicable. El Cliente debe solicitar y descargar la exportación durante el período acordado: [COMPLETAR: período y procedimiento]. Luego, los datos se devolverán o eliminarán conforme al contrato, DPA, obligaciones legales y Política de Privacidad; no se fija aquí un plazo no definido.</p>
+          <p>Al terminar, el Cliente puede mantener la cuenta en modo lectura para consultar sus datos sin utilizar los servicios, o solicitar por <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a> la baja completa. En ese caso, MyManageRH buscará los documentos y datos existentes en la base de datos, los empaquetará en un archivo ZIP y entregará la copia junto con la eliminación completa de la cuenta y sus datos. La entrega y eliminación se completarán dentro de un plazo de 14 días a un mes desde la solicitud. Los plazos de conservación continuarán sujetos a las obligaciones aplicables y a lo establecido en cada contrato.</p>
           <p>Las cláusulas que por su naturaleza deban subsistir, como propiedad intelectual, confidencialidad, pagos devengados, responsabilidad y obligaciones legales, continuarán vigentes.</p>
         `],
         ['tos-26-limitaciones', '26. Exclusiones y limitaciones', `
@@ -162,14 +162,14 @@ export const docsContent = {
         `],
         ['tos-29-cambios-terminos', '29. Modificaciones de los Términos', `
           <p>MyManageRH identificará cada versión y fecha. Los cambios se comunicarán mediante la Plataforma, correo u otro canal razonable. Los cambios materiales se informarán antes de su vigencia y se solicitará nueva aceptación cuando la ley, el contrato o la naturaleza del cambio lo requieran.</p>
-          <p>La falta de aceptación de una modificación que requiera consentimiento puede impedir el uso de las funciones afectadas; el Cliente podrá terminar el Servicio según su contrato. La versión vigente estará disponible en <a href="/ui/?page=terms">Términos y Condiciones</a>.</p>
+          <p>La falta de aceptación de una modificación que requiera consentimiento puede impedir el uso de las funciones afectadas; el Cliente podrá terminar el Servicio según su contrato. La versión vigente estará disponible en <a href="/terminos-y-condiciones">Términos y Condiciones</a>.</p>
         `],
         ['tos-30-comunicaciones', '30. Comunicaciones', `
           <p>Las comunicaciones operativas podrán cursarse dentro de la Plataforma, al correo asociado a la Cuenta o a los contactos que el Cliente registre. El Cliente debe mantener esos canales actualizados y revisar avisos relevantes.</p>
-          <p>Las notificaciones legales se enviarán a los domicilios y canales constituidos en el contrato o, si no existen, a [COMPLETAR: canal y domicilio válidos]. Los mensajes automáticos no reemplazan una notificación formal cuando la ley exija otro medio.</p>
+          <p>Las notificaciones legales se enviarán a los domicilios y canales constituidos en el contrato o, si no existen, a <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>. Los mensajes automáticos no reemplazan una notificación formal cuando la ley exija otro medio.</p>
         `],
         ['tos-31-ley-jurisdiccion', '31. Ley aplicable y jurisdicción', `
-          <p>Estos Términos se interpretan conforme a las leyes de la República Argentina, sin perjuicio de normas imperativas y derechos que no puedan renunciarse. <strong>Jurisdicción y tribunales competentes:</strong> [COMPLETAR: sede y jurisdicción territorial aplicable].</p>
+          <p>Estos Términos se interpretan conforme a las leyes de la República Argentina, sin perjuicio de normas imperativas y derechos que no puedan renunciarse. La sede y los tribunales competentes no están implementados en una cláusula definitiva; mientras tanto, las consultas contractuales deben dirigirse a <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</p>
         `],
         ['tos-32-disposiciones', '32. Disposiciones generales', `
           <p>Estos Términos, junto con los documentos comerciales y de tratamiento de datos aplicables, conforman el acuerdo sobre el uso del Servicio y reemplazan entendimientos previos sobre el mismo objeto. Si una cláusula resulta inválida, las restantes continúan vigentes y aquella se interpretará de forma compatible con la ley.</p>
@@ -177,10 +177,12 @@ export const docsContent = {
         `],
         ['tos-33-contacto', '33. Contacto', `
           <ul>
-            <li><strong>Soporte:</strong> [COMPLETAR: canal operativo].</li>
-            <li><strong>Consultas legales:</strong> [COMPLETAR: contacto legal].</li>
-            <li><strong>Privacidad:</strong> privacy@mymanagerh.com.</li>
-            <li><strong>Identidad legal, CUIT y domicilio:</strong> ver los campos pendientes de la sección 2.</li>
+            <li><strong>Soporte:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
+            <li><strong>Consultas legales:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
+            <li><strong>Privacidad:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
+            <li><strong>Identidad de los titulares:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>CUIT:</strong> no corresponde a una entidad jurídica identificada.</li>
+            <li><strong>Domicilio legal:</strong> consultar mediante el canal de soporte.</li>
           </ul>
         `]
       ])}
@@ -190,8 +192,8 @@ export const docsContent = {
     id: 'privacy',
     title: 'Política de Privacidad de MyManageRH',
     version: '1.0',
-    lastUpdated: '2026-09-27',
-    effectiveDate: '[COMPLETAR: fecha de entrada en vigencia]',
+    lastUpdated: '2026-11-25',
+    effectiveDate: '23 de noviembre de 2026',
     category: 'Legal',
     html: `
       ${renderSections([
@@ -200,13 +202,13 @@ export const docsContent = {
           <p>Debe leerse junto con los Términos y Condiciones de MyManageRH y, cuando corresponda, con el contrato y el DPA del Cliente. La información concreta depende de las funciones utilizadas y de los datos que el Cliente decida cargar.</p>
         `],
         ['privacy-02-identidad', '2. Identidad del responsable', `
-          <p>MyManageRH es el nombre bajo el que se ofrece el Servicio. La persona jurídica que actúa como responsable en los tratamientos propios de MyManageRH debe identificarse antes de publicar:</p>
+          <p>MyManageRH es el nombre comercial bajo el que se ofrece el software. Para los tratamientos propios de MyManageRH, los titulares responsables informados son Facundo Scandroli y Luciano Scandroli:</p>
           <ul>
-            <li><strong>Razón social y tipo societario:</strong> [COMPLETAR: entidad legal responsable de MyManageRH].</li>
-            <li><strong>CUIT:</strong> [COMPLETAR: CUIT].</li>
-            <li><strong>Domicilio:</strong> [COMPLETAR: domicilio legal].</li>
-            <li><strong>Contacto general:</strong> [COMPLETAR: canal operativo].</li>
-            <li><strong>Contacto de privacidad:</strong> privacy@mymanagerh.com [CONFIRMAR: casilla operativa y responsable].</li>
+            <li><strong>Prestadores informados:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>CUIT:</strong> no corresponde, porque no se identifica una sociedad ni entidad jurídica como titular.</li>
+            <li><strong>Domicilio legal:</strong> no se publica en esta sección. Puede consultarse mediante el canal de privacidad o soporte.</li>
+            <li><strong>Contacto general y de privacidad:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
+            <li><strong>Responsables operativos de solicitudes de privacidad:</strong> Facundo Scandroli y Luciano Scandroli.</li>
           </ul>
         `],
         ['privacy-03-roles', '3. Roles respecto del tratamiento', `
@@ -243,7 +245,7 @@ export const docsContent = {
         `],
         ['privacy-08-bases', '8. Fundamento del tratamiento', `
           <p>El Cliente determina y documenta la base jurídica aplicable a los datos laborales que administra. Según el caso, puede incluir una obligación legal, una relación contractual, una instrucción válida u otra base reconocida por la Ley 25.326. El consentimiento se utiliza cuando resulta exigible o adecuado, pero no se presume como fundamento universal del tratamiento laboral.</p>
-          <p>Para datos que MyManageRH trata con finalidades propias, la base depende de la actividad: gestión de la relación contractual, obligaciones legales, solicitud de la persona, medidas razonables de seguridad u otra base jurídicamente admisible. Matriz por actividad: [COMPLETAR: bases jurídicas aprobadas].</p>
+          <p>Para datos que MyManageRH trata con finalidades propias, la base depende de la actividad: gestión de la relación contractual, obligaciones legales, solicitud de la persona, medidas razonables de seguridad u otra base jurídicamente admisible. La matriz detallada por actividad debe revisarse y aprobarse antes de una publicación definitiva.</p>
         `],
         ['privacy-09-organizaciones', '9. Información aportada por organizaciones', `
           <p>El Cliente instruye qué datos se cargan, quién los consulta, para qué función se usan y cuándo se corrigen o eliminan. Debe contar con facultades para impartir esas instrucciones. Los Trabajadores deben dirigir inicialmente al empleador las solicitudes relativas a información que este controla.</p>
@@ -254,27 +256,27 @@ export const docsContent = {
           <p>También pueden comunicarse a autoridades ante un requerimiento válido u obligación legal, o a terceros cuando el titular o Cliente lo instruya legítimamente. MyManageRH no vende datos personales ni los comparte con anunciantes para fines publicitarios propios.</p>
         `],
         ['privacy-11-proveedores', '11. Proveedores y subencargados', `
-          <p>Para prestar el Servicio pueden utilizarse proveedores de infraestructura, correo, SMS, gestión de claves y entrega de tipografías. Entre las integraciones configurables identificadas se encuentran servicios compatibles con SMTP, Amazon SES, Gmail, Twilio, AWS KMS y Google Cloud KMS; la prestación efectiva depende de la configuración y el proveedor contratado. El sitio carga tipografías desde Google Fonts.</p>
-          <p>Antes de publicar debe completarse el inventario efectivo de proveedores, funciones, países, datos a los que acceden, subencargados y mecanismos de actualización: <strong>[COMPLETAR: lista vigente de proveedores y subencargados]</strong>. Los proveedores con acceso a datos deberán estar sujetos a obligaciones compatibles de confidencialidad, seguridad y uso limitado.</p>
+          <p>Para prestar el Servicio pueden utilizarse proveedores de infraestructura, correo, SMS, gestión de claves y entrega de tipografías. El listado público incluye los proveedores pagos informados y no necesariamente otros servicios técnicos o gratuitos utilizados por el sistema.</p>
+          <p>Los proveedores informados son Contabo para infraestructura, Mesi Hosting para alojamiento administrativo y servicios asociados, Amazon SES integrado a través de Mesi Hosting para el envío de correos electrónicos y Hostinger para administración del dominio. Google Fonts se utiliza para tipografías del sitio público.</p>
         `],
         ['privacy-12-transferencias', '12. Transferencias internacionales', `
-          <p>Un proveedor de correo, infraestructura, tipografías, almacenamiento o gestión de claves puede procesar datos fuera de Argentina. La ubicación efectiva depende de los proveedores y configuraciones vigentes; los países y mecanismos jurídicos aplicables deben informarse con precisión.</p>
-          <p>Antes de publicar debe completarse: <strong>[COMPLETAR: países o regiones de procesamiento, proveedores involucrados y mecanismo de transferencia/salvaguardas aplicable]</strong>. Cuando exista una transferencia internacional, se aplicarán las condiciones y salvaguardas exigidas por la normativa argentina. No se presume que todos los países tengan un nivel adecuado de protección.</p>
+          <p>Un proveedor de infraestructura, correo, tipografías, almacenamiento o gestión de claves puede procesar datos fuera de Argentina. La ubicación efectiva depende de los proveedores y configuraciones vigentes.</p>
+          <p>El servidor principal se encuentra en Alemania. Amazon SES está integrado a través de Mesi Hosting para enviar correos electrónicos; la región efectiva no está confirmada y la garantía jurídica aplicable a posibles destinos adicionales debe verificarse en el DPA.</p>
         `],
         ['privacy-13-retencion', '13. Conservación y eliminación', `
-          <p>Los datos se conservan durante el tiempo necesario para la finalidad aplicable, la prestación del Servicio, las instrucciones del Cliente, la defensa de reclamos y las obligaciones legales. No se fija aquí un plazo numérico que no haya sido definido y validado.</p>
+          <p>Los datos se conservan durante el tiempo necesario para la finalidad aplicable, la prestación del Servicio, las instrucciones del Cliente, la defensa de reclamos y las obligaciones legales. Los plazos concretos dependen del contrato correspondiente y no se define un plazo uniforme en esta Política.</p>
           <ul>
-            <li><strong>Cuentas y administración:</strong> [DEFINIR PLAZO DE RETENCIÓN].</li>
-            <li><strong>Recibos, legajos y documentos:</strong> [DEFINIR PLAZO Y RESPONSABILIDAD DEL CLIENTE].</li>
-            <li><strong>Registros de auditoría y seguridad:</strong> [DEFINIR PLAZO DE RETENCIÓN].</li>
-            <li><strong>Copias de respaldo y eliminación definitiva:</strong> [DEFINIR CICLO Y PLAZO DE ELIMINACIÓN].</li>
-            <li><strong>Soporte y facturación:</strong> [DEFINIR PLAZO DE RETENCIÓN].</li>
+            <li><strong>Cuentas y administración:</strong> sujetos al contrato y al uso del Servicio.</li>
+            <li><strong>Recibos, legajos y documentos:</strong> sujetos al contrato con cada Cliente y a las obligaciones legales aplicables.</li>
+            <li><strong>Registros de auditoría y seguridad:</strong> sujetos al contrato y a la necesidad legítima de seguridad y cumplimiento.</li>
+            <li><strong>Copias de respaldo y eliminación definitiva:</strong> sujetas al proceso operativo y a las instrucciones de baja completa.</li>
+            <li><strong>Soporte y facturación:</strong> sujetos al contrato y a las obligaciones comerciales o legales aplicables.</li>
           </ul>
-          <p>Al terminar el Servicio, la información se exportará, devolverá, eliminará o conservará conforme al contrato y al DPA. Puede mantenerse durante el plazo necesario para cumplir obligaciones legales o atender reclamos; las copias de respaldo se eliminarán según un ciclo documentado.</p>
+          <p>Al terminar el Servicio, el Cliente puede conservar una cuenta en modo lectura, sin capacidad de utilizar los servicios, para consultar sus datos. También puede solicitar la eliminación completa. En ese caso, MyManageRH reúne todos los documentos y datos existentes en la base de datos, entrega un ZIP con la información y elimina completamente la cuenta y sus datos dentro de los 14 días a un mes siguientes a la solicitud.</p>
         `],
         ['privacy-14-seguridad', '14. Seguridad', `
           <p>MyManageRH adopta medidas técnicas y organizativas razonables para proteger los datos frente a acceso, pérdida, alteración o divulgación no autorizados. Según la función y configuración, pueden incluir autenticación, controles de roles y Organización, gestión de sesiones, registros de actividad, protección de comunicaciones y controles de integridad documental.</p>
-          <p>El nivel de protección depende también del Cliente, sus permisos, dispositivos, canales, Credenciales y configuración. Ningún sistema puede garantizar seguridad absoluta. Las medidas efectivamente aplicadas deben documentarse en el DPA o anexo de seguridad: [COMPLETAR: referencia al anexo actualizado].</p>
+          <p>El nivel de protección depende también del Cliente, sus permisos, dispositivos, canales, Credenciales y configuración. Ningún sistema puede garantizar seguridad absoluta. MyManageRH cuenta con un DPA publicado en su documentación contractual y las medidas efectivamente aplicadas se documentan en ese acuerdo y sus anexos.</p>
         `],
         ['privacy-15-incidentes', '15. Incidentes de seguridad', `
           <p>MyManageRH mantendrá un proceso para detectar, analizar, contener y mitigar incidentes que afecten datos personales bajo su control o procesamiento. Cuando un incidente afecte Datos del Cliente, MyManageRH lo comunicará al Cliente sin demora indebida y conforme al contrato, al DPA y a la normativa, incluyendo información razonablemente disponible para evaluar el impacto.</p>
@@ -285,16 +287,16 @@ export const docsContent = {
           <p>Cuando el Cliente decide el tratamiento laboral, el titular debe dirigirse al empleador para solicitar acceso, corrección o supresión. MyManageRH asistirá al Cliente cuando actúe como proveedor técnico. Para tratamientos en los que MyManageRH determine directamente la finalidad, el titular puede contactarse mediante la sección 17.</p>
         `],
         ['privacy-17-ejercer-derechos', '17. Cómo ejercer derechos', `
-          <p>La persona puede escribir a <a href="mailto:privacy@mymanagerh.com">privacy@mymanagerh.com</a> indicando su nombre, medio de respuesta, derecho que desea ejercer y la información necesaria para localizar los datos. MyManageRH podrá pedir información razonable para verificar identidad y evitar entregar o modificar datos de otra persona.</p>
-          <p>Si los datos corresponden a una Organización Cliente, MyManageRH podrá derivar la solicitud al Cliente e informarlo al titular cuando sea apropiado. Canal y procedimiento: [CONFIRMAR: responsable de privacidad y proceso operativo].</p>
+          <p>La persona puede escribir a <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a> indicando su nombre, medio de respuesta, derecho que desea ejercer y la información necesaria para localizar los datos. MyManageRH podrá pedir información razonable para verificar identidad y evitar entregar o modificar datos de otra persona.</p>
+          <p>Si los datos corresponden a una Organización Cliente, MyManageRH podrá derivar la solicitud al Cliente e informarlo al titular cuando sea apropiado. Las solicitudes se reciben mediante <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>, pueden requerir autenticación de cuenta y verificaciones adicionales, y los datos laborales se derivan al contacto autorizado de la empresa correspondiente.</p>
         `],
         ['privacy-18-autoridad', '18. Autoridad de control', `
           <p>En Argentina, la <strong>Agencia de Acceso a la Información Pública (AAIP)</strong> es la autoridad de control en materia de protección de datos personales. Las personas pueden consultar información y canales oficiales en <a href="https://www.argentina.gob.ar/aaip" rel="noreferrer">argentina.gob.ar/aaip</a>, sin perjuicio de los derechos y procedimientos previstos por la normativa.</p>
         `],
         ['privacy-19-cookies', '19. Cookies y tecnologías similares', `
-          <p>La Plataforma utiliza mecanismos necesarios para autenticación, seguridad y funcionamiento de sesiones, incluidos cookies de sesión y almacenamiento local del navegador según el flujo utilizado. Si la persona activa “Recordar mis datos”, el navegador puede conservar su nombre o correo para autocompletar; esa opción no está destinada a guardar contraseñas.</p>
-          <p>El sitio público carga tipografías desde Google Fonts; el navegador se conecta con Google y puede transmitir datos técnicos de conexión, como dirección IP y datos del navegador. Inventario de cookies, proveedores, ubicaciones y preferencias: [COMPLETAR: inventario y mecanismo de preferencias].</p>
-          <p>Al momento de esta versión no se identificaron herramientas de publicidad o analítica de terceros en el sitio. [CONFIRMAR esta condición en producción]. Si se incorporan tecnologías de medición o publicidad, esta Política deberá actualizarse antes de activarlas y se solicitará consentimiento cuando la ley lo requiera.</p>
+          <p>La Plataforma utiliza una cookie de sesión necesaria para autenticación y seguridad. El navegador puede conservar opcionalmente el correo electrónico y, si corresponde, el nombre al activar “Recordar mis datos”; esa opción utiliza almacenamiento local y no guarda contraseñas, DNI ni CUIL. También se conserva temporalmente el destino de navegación y el rol seleccionado para completar operaciones de acceso y recuperación.</p>
+          <p>El sitio público carga tipografías desde Google Fonts; el navegador se conecta con Google y puede transmitir datos técnicos de conexión, como dirección IP y datos del navegador.</p>
+          <p>Al momento de esta versión no se identificaron herramientas de publicidad o analítica de terceros en el código revisado. Esta condición no se considera confirmada definitivamente en producción y debe volver a verificarse antes de publicar una versión final.</p>
         `],
         ['privacy-20-menores', '20. Menores de edad', `
           <p>MyManageRH está dirigido principalmente a organizaciones. La edad no se utiliza aquí para excluir automáticamente a toda persona trabajadora menor de 18 años: un Cliente podría tener que administrar información de un Trabajador menor conforme a la legislación laboral y de protección de datos aplicable.</p>
@@ -305,21 +307,23 @@ export const docsContent = {
           <p>MyManageRH no adopta actualmente decisiones automatizadas sobre contratación, despido, evaluación o condiciones laborales de una persona. Si se incorporara una función que produjera decisiones de ese tipo o efectos jurídicos significativos, se informarán su finalidad, datos, lógica general, intervención humana y mecanismos de revisión conforme a la ley.</p>
         `],
         ['privacy-22-agregados', '22. Datos anonimizados o agregados', `
-          <p>El sistema genera métricas operativas para observar el funcionamiento del Servicio. El uso de métricas agregadas fuera de la prestación al Cliente y el método para impedir la reidentificación deben confirmarse: [COMPLETAR: alcance, anonimización y finalidades autorizadas]. No se presentarán datos como anónimos si una persona puede ser razonablemente identificada.</p>
+          <p>El sistema genera métricas operativas y estadísticas de uso para observar el funcionamiento del Servicio. Estas métricas sirven para medir estadísticas del sistema y no incluyen datos de empleados. No se publicará información agregada que permita identificar razonablemente a una persona.</p>
         `],
         ['privacy-23-servicios-externos', '23. Servicios y enlaces externos', `
           <p>La Plataforma puede incluir enlaces, integraciones o recursos de terceros. Al utilizarlos, la persona puede interactuar directamente con ese tercero, que aplicará sus propios términos y políticas. Esta Política cubre el tratamiento realizado por MyManageRH; no describe prácticas de terceros que actúen como responsables independientes.</p>
           <p>Las funciones externas no deben habilitarse sin evaluar qué datos reciben, dónde los procesan y qué información corresponde comunicar al Cliente y a los titulares.</p>
         `],
         ['privacy-24-modificaciones', '24. Modificaciones de la Política', `
-          <p>Cada versión indicará su fecha de actualización y entrada en vigencia. Los cambios se publicarán en <a href="/ui/?page=privacy">Política de Privacidad</a> y podrán comunicarse por la Plataforma o por correo. Los cambios materiales se informarán antes de su vigencia y se solicitará nueva aceptación cuando la ley lo exija.</p>
-          <p>El uso continuado del Servicio no reemplaza una aceptación expresa cuando sea necesaria. Archivo de versiones anteriores: [COMPLETAR: mecanismo de consulta].</p>
+          <p>Cada versión indicará su fecha de actualización y entrada en vigencia. Los cambios se publicarán en <a href="/politica-de-privacidad">Política de Privacidad</a> y podrán comunicarse por la Plataforma o por correo. Los cambios materiales se informarán antes de su vigencia y se solicitará nueva aceptación cuando la ley lo exija.</p>
+          <p>El uso continuado del Servicio no reemplaza una aceptación expresa cuando sea necesaria. Las versiones internas existen, pero todavía no hay una página pública de consulta del historial.</p>
         `],
         ['privacy-25-contacto', '25. Contacto', `
           <ul>
-            <li><strong>Privacidad y derechos de titulares:</strong> <a href="mailto:privacy@mymanagerh.com">privacy@mymanagerh.com</a> [CONFIRMAR: canal operativo].</li>
-            <li><strong>Soporte del Servicio:</strong> [COMPLETAR: correo, formulario o portal].</li>
-            <li><strong>Titular legal, CUIT y domicilio:</strong> [COMPLETAR: datos de la sección 2].</li>
+            <li><strong>Privacidad y derechos de titulares:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
+            <li><strong>Soporte del Servicio:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>, lunes a viernes de 12:00 a 20:00, hora argentina (UTC-3). No existe un SLA.</li>
+            <li><strong>Titulares:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>CUIT:</strong> no corresponde a una entidad jurídica identificada.</li>
+            <li><strong>Domicilio legal:</strong> consultar mediante el canal de soporte.</li>
           </ul>
         `]
       ])}

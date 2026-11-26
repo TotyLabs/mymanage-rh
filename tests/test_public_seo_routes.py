@@ -33,8 +33,8 @@ def test_robots_and_sitemap_are_served_at_root():
     locations = [node.text for node in root.findall("sm:url/sm:loc", namespace)]
     assert locations == [
         "https://mymanagerh.com/ui/",
-        "https://mymanagerh.com/ui/?page=terms",
-        "https://mymanagerh.com/ui/?page=privacy",
+        "https://mymanagerh.com/terminos-y-condiciones",
+        "https://mymanagerh.com/politica-de-privacidad",
     ]
 
 
@@ -43,9 +43,9 @@ def test_legal_aliases_redirect_to_stable_spa_urls():
     privacy = client.get("/privacy", follow_redirects=False)
 
     assert terms.status_code == 307
-    assert terms.headers["location"] == "/ui/?page=terms"
+    assert terms.headers["location"] == "/terminos-y-condiciones"
     assert privacy.status_code == 307
-    assert privacy.headers["location"] == "/ui/?page=privacy"
+    assert privacy.headers["location"] == "/politica-de-privacidad"
 
     terms_page = client.get(terms.headers["location"])
     privacy_page = client.get(privacy.headers["location"])
@@ -63,8 +63,8 @@ def test_qr_verification_redirects_to_integrity_page():
 def test_public_pages_are_prerendered_with_matching_seo_metadata():
     pages = [
         ("/ui/", "https://mymanagerh.com/ui/", "home"),
-        ("/ui/?page=terms", "https://mymanagerh.com/ui/?page=terms", "terms"),
-        ("/ui/?page=privacy", "https://mymanagerh.com/ui/?page=privacy", "privacy"),
+        ("/terminos-y-condiciones", "https://mymanagerh.com/terminos-y-condiciones", "terms"),
+        ("/politica-de-privacidad", "https://mymanagerh.com/politica-de-privacidad", "privacy"),
     ]
 
     for path, canonical, page_type in pages:
@@ -80,7 +80,10 @@ def test_public_pages_are_prerendered_with_matching_seo_metadata():
         assert '<meta name="twitter:image" content="https://mymanagerh.com/ui/assets/social/mymanagerh-social-card.png"' in response.text
         assert response.text.count('rel="canonical"') == 1
         assert response.text.count('name="description"') == 1
-        assert '<script type="module" src="app.js?v=139"></script>' in response.text
+        if page_type == "home":
+            assert '<script type="module" src="app.js?v=146"></script>' in response.text
+        else:
+            assert '<script type="module" src="/ui/app.js?v=146"></script>' in response.text
         assert 'lang="es-AR"' in response.text
 
         schema_match = re.search(
@@ -123,11 +126,18 @@ def test_fallback_shell_has_no_public_canonical_and_links_are_crawlable():
     assert 'application/ld+json' not in fallback.text
 
     home = client.get("/ui/").text
-    assert 'href="/ui/?page=terms"' in home
-    assert 'href="/ui/?page=privacy"' in home
+    assert 'href="/terminos-y-condiciones"' in home
+    assert 'href="/politica-de-privacidad"' in home
 
-    terms = client.get("/ui/?page=terms").text
-    assert 'href="/ui/?page=privacy"' in terms
+    terms = client.get("/terminos-y-condiciones").text
+    assert 'href="/politica-de-privacidad"' in terms
+    assert 'href="/ui/styles.css' in terms
+    assert 'src="/ui/app.js?v=146"' in terms
+
+    privacy = client.get("/politica-de-privacidad").text
+    assert 'href="/terminos-y-condiciones"' in privacy
+    assert 'href="/ui/styles.css' in privacy
+    assert 'src="/ui/app.js?v=146"' in privacy
 
 
 def test_landing_prerender_uses_responsive_optimized_images():

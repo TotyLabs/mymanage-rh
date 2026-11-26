@@ -8,14 +8,14 @@ Este documento es una base operativa y debe ser revisado por un profesional lega
 
 Cliente: `[DEFINIR CLIENTE]`.
 
-Proveedor/Encargado: TotyLabs, operador de MyManageRH.
+Proveedor/Encargado: Facundo Scandroli y Luciano Scandroli, titulares operativos de MyManageRH.
 
 ## 2. Roles de tratamiento
 
 Salvo acuerdo distinto:
 
 - El Cliente actúa como Responsable del Tratamiento respecto de datos de empleados, recibos y datos laborales.
-- TotyLabs/MyManageRH actúa como Encargado del Tratamiento, procesando datos conforme a instrucciones documentadas del Cliente.
+- MyManageRH actúa como Encargado del Tratamiento, procesando datos conforme a instrucciones documentadas del Cliente.
 
 Adecuar terminología a la legislación de la República Argentina (Ley 25.326).
 
@@ -23,7 +23,7 @@ Adecuar terminología a la legislación de la República Argentina (Ley 25.326).
 
 El tratamiento tiene por objeto prestar el servicio SaaS de gestión de recibos, firma digital, evidencia, auditoría, notificaciones e integraciones.
 
-Duración: vigencia del contrato SaaS y período de retención (5 a 10 años para recibos).
+Duración: vigencia del contrato SaaS y el período de retención establecido contractualmente para cada Cliente.
 
 ## 4. Categorías de datos
 
@@ -64,23 +64,31 @@ Medidas actuales o esperadas:
 
 ## 7. Subprocesadores
 
-Subprocesadores autorizados: AWS (Infra), Twilio (SMS), SendGrid/Google (Email).
+Subprocesadores informados:
 
-TotyLabs deberá informar cambios materiales de subprocesadores según contrato y permitir objeciones razonables si la ley o acuerdo lo requiere.
+- Contabo: infraestructura.
+- Mesi Hosting: alojamiento administrativo y servicios asociados.
+- Amazon SES, integrado a través de Mesi Hosting: envío de correo electrónico.
+- Hostinger: administración del dominio.
+- Google Fonts: entrega de tipografías en el sitio público.
+
+Otros proveedores gratuitos o técnicos pueden utilizarse, por lo que esta lista debe mantenerse y verificarse antes de cambios contractuales.
+
+MyManageRH deberá informar cambios materiales de subprocesadores según contrato y permitir objeciones razonables si la ley o acuerdo lo requiere.
 
 ## 8. Incidentes
 
-TotyLabs notificará al Cliente incidentes de seguridad que afecten datos personales sin demora indebida y dentro de las 72 horas, aportando información razonable sobre naturaleza, alcance, medidas adoptadas y próximos pasos.
+MyManageRH notificará al Cliente incidentes de seguridad que afecten datos personales sin demora indebida y conforme al contrato y la normativa aplicable, aportando información razonable sobre naturaleza, alcance, medidas adoptadas y próximos pasos.
 
 ## 9. Retención y eliminación
 
-Al terminar el servicio, TotyLabs deberá devolver, exportar, anonimizar o eliminar datos según instrucciones del Cliente, restricciones legales y política de retención (5-10 años).
+Al terminar el servicio, el Cliente podrá mantener una cuenta en modo lectura sin utilizar los servicios. Si solicita la baja completa, MyManageRH deberá reunir los documentos y datos existentes en la base de datos, entregarlos en un archivo ZIP y eliminar completamente la cuenta y sus datos dentro de 14 días a un mes desde la solicitud, según la instrucción aplicable y las obligaciones legales.
 
 Backups pueden conservarse hasta expiración del ciclo de backup, siempre protegidos y sin restauración productiva salvo necesidad autorizada.
 
 ## 10. Auditorías
 
-TotyLabs deberá poner a disposición documentación razonable sobre medidas técnicas y organizativas. Auditorías externas o del Cliente deberán coordinarse, proteger seguridad de otros clientes y respetar confidencialidad.
+MyManageRH deberá poner a disposición documentación razonable sobre medidas técnicas y organizativas. Auditorías externas o del Cliente deberán coordinarse, proteger seguridad de otros clientes y respetar confidencialidad.
 
 ## 11. Confidencialidad
 
@@ -88,9 +96,9 @@ Personal y contratistas con acceso a datos deberán estar sujetos a obligaciones
 
 ## 12. Transferencias internacionales
 
-Transferencias internacionales: AWS (EE.UU. / Irlanda), bajo Cláusulas Contractuales Estándar.
+El servidor principal se encuentra en Alemania. Amazon SES está integrado a través de Mesi Hosting para el envío de correos electrónicos y su región efectiva no está confirmada.
 
-Deben documentarse mecanismos de transferencia, salvaguardas y subprocesadores involucrados.
+Los mecanismos de transferencia, salvaguardas y destinos adicionales deberán verificarse y documentarse para cada subprocesador antes de asumir una garantía jurídica específica.
 
 ## 13. Anexos
 

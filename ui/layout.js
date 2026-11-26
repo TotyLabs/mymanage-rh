@@ -1,4 +1,4 @@
-import { logoutSession, showToast } from './common.js?v=123';
+import { logoutSession, showToast } from './common.js?v=124';
 
 /* ==========================================================================
    Shell de la aplicación
@@ -107,11 +107,40 @@ function createLogoutButton() {
   return button;
 }
 
+function getInitialRouteKey() {
+  if (typeof location === 'undefined') return null;
+
+  if (location.hash) {
+    const [path, queryString] = location.hash.split('?');
+    const params = new URLSearchParams(queryString || '');
+    return `${path || '#/'}${params.toString() ? `?${params}` : ''}`;
+  }
+
+  const pathname = location.pathname.replace(/\/+$/, '') || '/';
+  if (pathname === '/terminos-y-condiciones') return '#/documentacion?docId=tos';
+  if (pathname === '/politica-de-privacidad') return '#/documentacion?docId=privacy';
+
+  const page = new URLSearchParams(location.search).get('page');
+  if (page === 'terms') return '#/documentacion?docId=tos';
+  if (page === 'privacy') return '#/documentacion?docId=privacy';
+  return '#/';
+}
+
 export function renderLayout(root) {
   if (!root) return;
 
+  const currentPage = root.querySelector('#page');
+  const prerenderedRoute = currentPage?.dataset.prerenderedRoute;
+  const preservePrerenderedPage = prerenderedRoute
+    && prerenderedRoute === getInitialRouteKey();
+  const initialPageContent = preservePrerenderedPage ? currentPage.innerHTML : '';
+  const prerenderedRouteAttribute = preservePrerenderedPage
+    ? ` data-prerendered-route="${prerenderedRoute}"`
+    : '';
+
   root.innerHTML = `
     <div class="layout" data-shell="public">
+      <div class="route-progress" aria-hidden="true"><span></span></div>
       <a class="skip-link" href="#page" id="skipLink">Saltar al contenido</a>
 
       <header class="site-header" id="siteHeader">
@@ -126,7 +155,7 @@ export function renderLayout(root) {
 
       <nav class="app-nav" id="headerNav" aria-label="Navegación principal"></nav>
 
-      <main id="page" class="page container" tabindex="-1"></main>
+      <main id="page" class="page container" tabindex="-1"${prerenderedRouteAttribute}>${initialPageContent}</main>
 
       <div id="toasts" class="toasts" aria-live="polite"></div>
 
@@ -147,9 +176,9 @@ export function renderLayout(root) {
       <footer class="footer">
         <div class="footer-content">
           <div class="footer-legal">
-            <a href="/ui/?page=terms">Términos y Condiciones</a>
+            <a href="/terminos-y-condiciones">Términos y Condiciones</a>
             <span class="separator" aria-hidden="true">|</span>
-            <a href="/ui/?page=privacy">Política de Privacidad</a>
+            <a href="/politica-de-privacidad">Política de Privacidad</a>
           </div>
           <div class="footer-copyright">
             © 2026 MyManageRH
@@ -224,7 +253,7 @@ export function bindHeader() {
       } else if (path === '#/' || path === '#' || path === '') {
         // Landing: acceso directo desde el encabezado
         actions.appendChild(createPublicLink('#/soporte', 'Soporte'));
-        actions.appendChild(createPublicLink('#/select-role', 'Ingresar', 'btn btn-primary btn-sm'));
+        actions.appendChild(createPublicLink('#/dashboard', 'Ingresar', 'btn btn-primary btn-sm'));
       }
       return;
     }

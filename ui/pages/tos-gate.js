@@ -2,7 +2,7 @@
  * TOS Gate Page
  * Full-screen blocker forcing acceptance.
  */
-import { docsContent } from '../docs-content.js?v=20260927c';
+import { docsContent } from '../docs-content.js?v=20261125';
 import { tosAcceptance } from '../tos-acceptance.js?v=32';
 import { ROUTES } from '../constants.js?v=32';
 
@@ -35,7 +35,7 @@ export const render = async (container, params = {}) => {
             <label class="checkbox-container">
               <input type="checkbox" id="tos-confirm-checkbox">
               <span class="checkmark"></span>
-              Confirmo que he leído y acepto los <a href="#/documentacion?docId=tos" target="_blank">Términos y Condiciones</a> y la <a href="#/documentacion?docId=privacy" target="_blank">Política de Privacidad</a>.
+              Confirmo que he leído y acepto los <a href="/terminos-y-condiciones">Términos y Condiciones</a> y la <a href="/politica-de-privacidad">Política de Privacidad</a>.
             </label>
           </div>
           

@@ -1,12 +1,12 @@
 /**
  * Router con separación de roles y protección de rutas.
  */
-import { getMe, logoutSession } from './common.js?v=123';
-import { tosAcceptance } from './tos-acceptance.js?v=123';
-import { ROUTES } from './constants.js?v=123';
-import { clearPageSchema, getLegalDocumentRoute, updatePageSeo } from './seo.js?v=2';
+import { getMe, logoutSession } from './common.js?v=124';
+import { tosAcceptance } from './tos-acceptance.js?v=124';
+import { ROUTES } from './constants.js?v=124';
+import { clearPageSchema, getLegalDocumentRoute, updatePageSeo } from './seo.js?v=20261125';
 
-const VERSION = '139'; // Simplify public verification result
+const VERSION = '144';
 
 const loadPage = (page) => import(`./pages/${page}.js?v=${VERSION}`);
 
@@ -25,7 +25,7 @@ const routes = {
     const user = await getCurrentUser();
     if (user?.role === 'admin') location.hash = ROUTES.dashboard;
     else if (user?.role === 'employee') location.hash = ROUTES.myReceipts;
-    else location.hash = ROUTES.root;
+    else location.hash = ROUTES.selectRole;
   },
 
   '#/empresa/dashboard': () => loadPage('empresa-dashboard'),
@@ -118,7 +118,7 @@ window.logout = async () => {
 
 function parseHash() {
   if (!location.hash) {
-    const legalRoute = getLegalDocumentRoute(location.search);
+    const legalRoute = getLegalDocumentRoute(location.search, location.pathname);
     if (legalRoute) return legalRoute;
   }
   const hash = location.hash || '#/';
@@ -201,118 +201,165 @@ function renderRouteError(error, path = '') {
   console.error('Error al cargar ruta:', error, 'Path:', path);
 }
 
+let navigationSequence = 0;
+
+const routeLoadingMarkup = `
+  <div class="route-loading" aria-hidden="true">
+    <span class="route-loading__title"></span>
+    <span class="route-loading__line"></span>
+    <span class="route-loading__line route-loading__line--short"></span>
+    <div class="route-loading__cards"><span></span><span></span><span></span></div>
+  </div>
+  <span class="visually-hidden" role="status" aria-live="polite">Cargando pantalla…</span>
+`;
+
+function setRouteLoading(loading) {
+  const layout = document.querySelector('.layout');
+  const page = document.getElementById('page');
+  if (layout) layout.dataset.routeLoading = String(loading);
+  if (!page) return;
+
+  page.setAttribute('aria-busy', String(loading));
+  if (!loading) return;
+
+  const parsedRoute = parseHash();
+  const routeKey = `${parsedRoute.path}${parsedRoute.params.toString() ? `?${parsedRoute.params}` : ''}`;
+  if (page.dataset.prerenderedRoute !== routeKey) {
+    delete page.dataset.prerenderedRoute;
+    page.innerHTML = routeLoadingMarkup;
+  }
+}
+
 export function initRouter() {
   async function guardAndRender() {
-    const { path, params } = parseHash();
-    clearPageSchema();
-    
-    // 1. Fetch User (Unified check)
-    const user = await getCurrentUser();
-
-    // 2. Global Status Guard (Hardened)
-    if (user && user.user_status !== 'active') {
-      if (!isVerifyAccountRoute(path) && path !== '#/login' && path !== '#/') {
-        redirectToVerify(user.email || user.username);
-        return;
-      }
-    }
-    
-    // 2.1 Reverse Guard: If active but on verify-account, go to dashboard
-    if (user && user.user_status === 'active' && isVerifyAccountRoute(path)) {
-      if (user.role === 'admin') location.hash = '#/empresa/dashboard';
-      else if (user.role === 'employee') location.hash = '#/empleado/recibos';
-      else location.hash = '#/';
-      return;
-    }
-
-    // 2.2 Navigation guardrail for employees (Safety check)
-    if (user && user.role === 'employee') {
-      const isEmployeeRoute = path.startsWith('#/empleado/') || path === ROUTES.tosGate || isSignRoute(path) || isVerifyRoute(path) || isVerifyAccountRoute(path) || path === '#/empleado/notificaciones' || path.startsWith('#/documentacion') || path === '#/logout';
-      if (!isEmployeeRoute || path === '#/empleado/' || path === '#/empleado') {
-        location.hash = '#/empleado/recibos';
-        return;
-      }
-    }
-
-    // 2.3 Navigation guardrail for admins
-    if (user && user.role === 'admin') {
-      const isAdminRoute = path.startsWith('#/empresa/') || path === '#/dashboard' || path === '#/empresa/notificaciones' || isVerifyAccountRoute(path) || isSignRoute(path) || isVerifyRoute(path) || path.startsWith('#/documentacion') || path === '#/logout';
-      if (!isAdminRoute) {
-        location.hash = '#/empresa/dashboard';
-        return;
-      }
-    }
-
-    // 3. Resolve and Render
-    const renderFn = await resolveRoute(path);
-    const navEl = document.getElementById('navbar-nav');
-    if (navEl) {
-      navEl.innerHTML = renderNavbar(user, path);
-      // GAP-010: Only update unread count if user is logged in
-      if (user) {
-        updateNotificationBadges();
-      }
-    }
-
-    // 2.3 TOS & Onboarding Gate Guard
-    if (user && user.user_status === 'active') {
-      const needsOnboarding = user.role === 'admin' && (!user.tos_accepted || !user.organization_cuit);
-      const needsTos = user.role === 'employee' && !tosAcceptance.check(user);
-
-      if (needsOnboarding) {
-        if (path !== ROUTES.onboarding && path !== ROUTES.logout && !path.startsWith('#/documentacion')) {
-          localStorage.setItem('tos_target_route', path);
-          location.hash = ROUTES.onboarding;
-          return;
-        }
-      } else if (needsTos) {
-        if (path !== ROUTES.tosGate && path !== ROUTES.logout && !path.startsWith('#/documentacion')) {
-          localStorage.setItem('tos_target_route', path);
-          location.hash = ROUTES.tosGate;
-          return;
-        }
-      }
-    }
-
-    // 3. Role-based Guards
-    if (path.startsWith('#/empresa/')) {
-      if (!user) {
-        redirectToLogin('empresa', path);
-        return;
-      }
-      if (user.role !== 'admin') {
-        redirectToHome();
-        return;
-      }
-    }
-
-    if (path.startsWith('#/empleado/') || path.startsWith('#/empleado-dashboard')) {
-      if (!user) {
-        redirectToLogin('empleado', path);
-        return;
-      }
-      if (!['employee', 'admin'].includes(user.role)) {
-        redirectToHome();
-        return;
-      }
-    }
+    const currentNavigation = ++navigationSequence;
+    setRouteLoading(true);
+    let path = '';
+    let params = new URLSearchParams();
 
     try {
-      const loader = await resolveRoute(path);
-      const module = await loader();
+      const parsedRoute = parseHash();
+      path = parsedRoute.path;
+      params = parsedRoute.params;
+      clearPageSchema();
+
+      // 1. Fetch User (Unified check)
+      const user = await getCurrentUser();
+      if (currentNavigation !== navigationSequence) return;
+
+      // 2. Global Status Guard (Hardened)
+      if (user && user.user_status !== 'active') {
+        if (!isVerifyAccountRoute(path) && path !== '#/login' && path !== '#/') {
+          redirectToVerify(user.email || user.username);
+          return;
+        }
+      }
+
+      // 2.1 Reverse Guard: If active but on verify-account, go to dashboard
+      if (user && user.user_status === 'active' && isVerifyAccountRoute(path)) {
+        if (user.role === 'admin') location.hash = '#/empresa/dashboard';
+        else if (user.role === 'employee') location.hash = '#/empleado/recibos';
+        else location.hash = '#/';
+        return;
+      }
+
+      // 2.2 Navigation guardrail for employees (Safety check)
+      if (user && user.role === 'employee') {
+        const isEmployeeRoute = path.startsWith('#/empleado/') || path === ROUTES.tosGate || isSignRoute(path) || isVerifyRoute(path) || isVerifyAccountRoute(path) || path === '#/empleado/notificaciones' || path.startsWith('#/documentacion') || path === '#/logout';
+        if (path !== ROUTES.root && (!isEmployeeRoute || path === '#/empleado/' || path === '#/empleado')) {
+          location.hash = '#/empleado/recibos';
+          return;
+        }
+      }
+
+      // 2.3 Navigation guardrail for admins
+      if (user && user.role === 'admin') {
+        const isAdminRoute = path.startsWith('#/empresa/') || path === '#/dashboard' || path === '#/empresa/notificaciones' || isVerifyAccountRoute(path) || isSignRoute(path) || isVerifyRoute(path) || path.startsWith('#/documentacion') || path === '#/logout';
+        if (path !== ROUTES.root && !isAdminRoute) {
+          location.hash = '#/empresa/dashboard';
+          return;
+        }
+      }
+
+      const navEl = document.getElementById('navbar-nav');
+      if (navEl) {
+        navEl.innerHTML = renderNavbar(user, path);
+        // GAP-010: Only update unread count if user is logged in
+        if (user) {
+          updateNotificationBadges();
+        }
+      }
+
+      // 2.3 TOS & Onboarding Gate Guard
+      if (user && user.user_status === 'active' && path !== ROUTES.root) {
+        const needsOnboarding = user.role === 'admin' && (!user.tos_accepted || !user.organization_cuit);
+        const needsTos = user.role === 'employee' && !tosAcceptance.check(user);
+
+        if (needsOnboarding) {
+          if (path !== ROUTES.onboarding && path !== ROUTES.logout && !path.startsWith('#/documentacion')) {
+            localStorage.setItem('tos_target_route', path);
+            location.hash = ROUTES.onboarding;
+            return;
+          }
+        } else if (needsTos) {
+          if (path !== ROUTES.tosGate && path !== ROUTES.logout && !path.startsWith('#/documentacion')) {
+            localStorage.setItem('tos_target_route', path);
+            location.hash = ROUTES.tosGate;
+            return;
+          }
+        }
+      }
+
+      // 3. Role-based Guards
+      if (path.startsWith('#/empresa/')) {
+        if (!user) {
+          redirectToLogin('empresa', path);
+          return;
+        }
+        if (user.role !== 'admin') {
+          redirectToHome();
+          return;
+        }
+      }
+
+      if (path.startsWith('#/empleado/') || path.startsWith('#/empleado-dashboard')) {
+        if (!user) {
+          redirectToLogin('empleado', path);
+          return;
+        }
+        if (!['employee', 'admin'].includes(user.role)) {
+          redirectToHome();
+          return;
+        }
+      }
 
       const pageEl = document.getElementById('page');
+      const routeKey = `${path}${params.toString() ? `?${params}` : ''}`;
+      if (pageEl?.dataset.prerenderedRoute === routeKey) {
+        delete pageEl.dataset.prerenderedRoute;
+        updatePageSeo({ path, params, user, pageElement: pageEl });
+        return;
+      }
+
+      const loader = await resolveRoute(path);
+      const module = await loader();
+      if (currentNavigation !== navigationSequence) return;
+
       if (!pageEl) return;
 
-      pageEl.innerHTML = '';
+      pageEl.innerHTML = routeLoadingMarkup;
 
       if (module?.render) {
         await module.render(pageEl, params);
       }
+      if (currentNavigation !== navigationSequence) return;
       updatePageSeo({ path, params, user, pageElement: pageEl });
     } catch (error) {
+      if (currentNavigation !== navigationSequence) return;
       renderRouteError(error, path);
       updatePageSeo({ path, params, user: true, pageElement: null });
+    } finally {
+      if (currentNavigation === navigationSequence) setRouteLoading(false);
     }
   }
 

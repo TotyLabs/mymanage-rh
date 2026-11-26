@@ -82,9 +82,12 @@ async function renderPage(kind) {
     throw new Error('Public layout no longer contains the expected main content element.');
   }
 
+  const prerenderedRoute = kind === 'home'
+    ? '#/'
+    : `#/documentacion?docId=${kind === 'terms' ? 'tos' : 'privacy'}`;
   const documentHtml = shellRoot.html.replace(
     mainElement,
-    `<main id="page" class="page container" tabindex="-1">${container.innerHTML}</main>`,
+    `<main id="page" class="page container" tabindex="-1" data-prerendered-route="${prerenderedRoute}">${container.innerHTML}</main>`,
   );
   const heading = documentHtml.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
   const descriptionMarkup = kind === 'home'
@@ -136,10 +139,22 @@ async function renderPage(kind) {
     `<script id="mymanage-schema" type="application/ld+json">${schema}</script>`,
   ].join('\n  ');
   const appMarkup = `<div id="app">${documentHtml}</div>`;
-  const output = indexHtml
+  let output = indexHtml
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeAttribute(title)}</title>`)
     .replace('</head>', `  ${metadata}\n</head>`)
     .replace('<div id="app"></div>', appMarkup);
+  if (kind === 'terms' || kind === 'privacy') {
+    output = output
+      .replace(/href="assets\//g, 'href="/ui/assets/')
+      .replace(/href="styles\.css/g, 'href="/ui/styles.css')
+      .replace(/href="auth\.css/g, 'href="/ui/auth.css')
+      .replace(/href="landing\.css/g, 'href="/ui/landing.css')
+      .replace(/href="select-role\.css/g, 'href="/ui/select-role.css')
+      .replace(/href="ds\.css/g, 'href="/ui/ds.css')
+      .replace(/href="ds-pages\.css/g, 'href="/ui/ds-pages.css')
+      .replace(/src="\.\/assets\//g, 'src="/ui/assets/')
+      .replace(/src="app\.js/g, 'src="/ui/app.js');
+  }
   return output;
 }
 

@@ -57,7 +57,19 @@ function getDescription(pageElement, selector) {
   return visibleText(pageElement?.querySelector(selector));
 }
 
-export function getLegalDocumentRoute(search) {
+export function getLegalDocumentRoute(search, pathname = '') {
+  if (pathname === '/terminos-y-condiciones') {
+    return {
+      path: '#/documentacion',
+      params: new URLSearchParams('docId=tos'),
+    };
+  }
+  if (pathname === '/politica-de-privacidad') {
+    return {
+      path: '#/documentacion',
+      params: new URLSearchParams('docId=privacy'),
+    };
+  }
   const page = new URLSearchParams(search).get('page');
   if (page !== 'terms' && page !== 'privacy') return null;
   return {
@@ -82,12 +94,12 @@ export function getPublicPageDefinition(path, params, pageElement) {
 
   if (path === '#/documentacion') {
     const docId = params?.get('docId') === 'privacy' ? 'privacy' : 'tos';
-    const pageSlug = docId === 'privacy' ? 'privacy' : 'terms';
+    const pageSlug = docId === 'privacy' ? 'politica-de-privacidad' : 'terminos-y-condiciones';
     const name = visibleText(pageElement?.querySelector('.docs-header h1'));
     const description = getDescription(pageElement, '.docs-content p');
     if (!name || !description) return null;
     return {
-      url: `${SITE_URL}/ui/?page=${pageSlug}`,
+      url: `${SITE_URL}/${pageSlug}`,
       name,
       description,
       about: { '@id': ORGANIZATION_ID },
@@ -181,6 +193,8 @@ export function updatePageSeo({ path, params, user, pageElement }) {
     clearPublicPageMetadata();
     return;
   }
+
+  robots.content = page.indexable === false ? 'noindex,follow' : 'index,follow';
 
   const title = `${page.name} | MyManageRH`;
   document.title = title;

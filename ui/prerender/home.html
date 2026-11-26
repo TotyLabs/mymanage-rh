@@ -5,6 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="color-scheme" content="light" />
+  <noscript><style>.app-boot { display: none !important; }</style></noscript>
+  <style>
+    .app-boot {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 12px;
+      background: #f5f7fa;
+      color: #172033;
+      font: 500 14px/1.5 system-ui, sans-serif;
+    }
+    .app-boot__brand { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .app-boot__status { display: flex; align-items: center; gap: 9px; color: #5b677e; }
+    .app-boot__dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #3440b8;
+      animation: app-boot-pulse 900ms ease-in-out infinite alternate;
+    }
+    @keyframes app-boot-pulse { to { opacity: 0.35; transform: scale(0.8); } }
+    #app:not(:empty) + .app-boot { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .app-boot__dot { animation: none; }
+    }
+  </style>
   <title>Soluciones integrales para la gestión de tu personal: 40 años de trayectoria y tecnología propia. | MyManageRH</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo/logo-simbolo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,7 +47,7 @@
        compartidos, y ajustan las pantallas internas. Las hojas públicas ya no
        declaran :root ni .btn/.badge globales, así que no los pisan. -->
   <link rel="stylesheet" href="ds.css?v=2" />
-  <link rel="stylesheet" href="ds-pages.css?v=1" />
+  <link rel="stylesheet" href="ds-pages.css?v=2" />
   <meta name="description" content="En MyManageRH acompañamos a empresas, pymes y organizaciones de cualquier tamaño o rubro combinando el respaldo profesional de cuatro décadas en materia laboral y contable con una plataforma digital diseñada para ordenar, agilizar y asegurar toda la administración interna de Recursos Humanos. Sabemos que gestionar personas requiere tanto criterio legal y precisión numérica como herramientas modernas que eliminen las demoras administrativas. Por eso, integramos tres soluciones equitativas y complementarias para resolver tus necesidades laborales de punta a punta." />
   <meta name="robots" content="index,follow" />
   <meta property="og:type" content="website" />
@@ -52,6 +81,7 @@
 
   <div id="app">
     <div class="layout" data-shell="public">
+      <div class="route-progress" aria-hidden="true"><span></span></div>
       <a class="skip-link" href="#page" id="skipLink">Saltar al contenido</a>
 
       <header class="site-header" id="siteHeader">
@@ -66,7 +96,7 @@
 
       <nav class="app-nav" id="headerNav" aria-label="Navegación principal"></nav>
 
-      <main id="page" class="page container" tabindex="-1">
+      <main id="page" class="page container" tabindex="-1" data-prerendered-route="#/">
     <div class="landing-page">
       <section class="hero-section reveal-on-scroll">
         <div class="hero-copy">
@@ -196,9 +226,9 @@
       <footer class="footer">
         <div class="footer-content">
           <div class="footer-legal">
-            <a href="/ui/?page=terms">Términos y Condiciones</a>
+            <a href="/terminos-y-condiciones">Términos y Condiciones</a>
             <span class="separator" aria-hidden="true">|</span>
-            <a href="/ui/?page=privacy">Política de Privacidad</a>
+            <a href="/politica-de-privacidad">Política de Privacidad</a>
           </div>
           <div class="footer-copyright">
             © 2026 MyManageRH
@@ -207,12 +237,16 @@
       </footer>
     </div>
   </div>
+  <div class="app-boot" role="status" aria-live="polite">
+    <span class="app-boot__brand">MyManageRH</span>
+    <span class="app-boot__status"><span class="app-boot__dot" aria-hidden="true"></span>Preparando tu espacio…</span>
+  </div>
 
   <script>
     if (location.protocol === 'file:') {
       document.getElementById('serveWarning').classList.remove('hidden');
     }
   </script>
-    <script type="module" src="app.js?v=139"></script>
+    <script type="module" src="app.js?v=146"></script>
 </body>
 </html>

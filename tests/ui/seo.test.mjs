@@ -106,7 +106,7 @@ test('legal documents map to stable canonical URLs and visible text', () => {
     }),
   );
 
-  assert.equal(page.url, 'https://mymanagerh.com/ui/?page=privacy');
+  assert.equal(page.url, 'https://mymanagerh.com/politica-de-privacidad');
   assert.equal(page.name, 'Política de Privacidad');
   assert.equal(page.description, 'Texto visible de la política.');
   assert.equal(seo.getPublicPageDefinition('#/soporte', params, pageElement({})), null);
@@ -119,7 +119,7 @@ test('legal documents map to stable canonical URLs and visible text', () => {
       '.docs-content p': 'Texto visible de los términos.',
     }),
   );
-  assert.equal(terms.url, 'https://mymanagerh.com/ui/?page=terms');
+  assert.equal(terms.url, 'https://mymanagerh.com/terminos-y-condiciones');
 });
 
 test('stable legal URLs resolve to the matching documentation route', () => {
@@ -131,6 +131,16 @@ test('stable legal URLs resolve to the matching documentation route', () => {
   assert.equal(privacy.path, '#/documentacion');
   assert.equal(privacy.params.get('docId'), 'privacy');
   assert.equal(seo.getLegalDocumentRoute('?page=other'), null);
+});
+
+test('clean public legal paths resolve to matching documentation routes', () => {
+  const terms = seo.getLegalDocumentRoute('', '/terminos-y-condiciones');
+  const privacy = seo.getLegalDocumentRoute('', '/politica-de-privacidad');
+
+  assert.equal(terms.path, '#/documentacion');
+  assert.equal(terms.params.get('docId'), 'tos');
+  assert.equal(privacy.path, '#/documentacion');
+  assert.equal(privacy.params.get('docId'), 'privacy');
 });
 
 test('JSON-LD serialization escapes markup-significant less-than characters', () => {

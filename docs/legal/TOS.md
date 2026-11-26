@@ -1,8 +1,8 @@
 # Términos y Condiciones de MyManageRH
 
 - **Versión:** 1.0
-- **Última actualización:** 2026-09-27
-- **Fecha de entrada en vigencia:** [COMPLETAR: fecha de entrada en vigencia]
+- **Última actualización:** 2026-11-25
+- **Fecha de entrada en vigencia:** 23 de noviembre de 2026
 
 ## 1. Introducción y aceptación
 
@@ -18,11 +18,11 @@ Quien no tenga capacidad legal para aceptar estos Términos no debe crear una Cu
 
 MyManageRH es el proveedor y nombre bajo el que se ofrece el Servicio. Los datos de la persona jurídica que lo opera deben completarse antes de publicar:
 
-- **Titular y operador legal:** [COMPLETAR: razón social y tipo societario responsable de MyManageRH].
-- **CUIT:** [COMPLETAR: CUIT].
-- **Domicilio legal:** [COMPLETAR: domicilio constituido].
-- **Contacto general y soporte:** [COMPLETAR: correo o formulario operativo].
-- **Contacto legal:** [COMPLETAR: canal para notificaciones legales].
+- **Personas que prestan el servicio:** Facundo Scandroli y Luciano Scandroli.
+- **CUIT:** no corresponde, porque no se identifica una sociedad ni entidad jurídica como titular.
+- **Domicilio legal:** no se publica en esta sección; puede consultarse mediante el canal de soporte.
+- **Contacto general y soporte:** MyManageRH.ar@gmail.com.
+- **Consultas legales:** MyManageRH.ar@gmail.com.
 
 ## 3. Definiciones
 
@@ -106,7 +106,7 @@ Los Datos del Cliente no pasan a ser propiedad de MyManageRH. El Cliente conserv
 
 El Cliente concede a MyManageRH únicamente la autorización limitada, no exclusiva y vigente durante la prestación del Servicio para alojar, reproducir, transmitir, organizar y procesar los Datos del Cliente en la medida técnica necesaria para operar las funciones contratadas, cumplir instrucciones documentadas y proteger el Servicio. Esta autorización no habilita usos publicitarios, venta de datos ni entrenamiento de modelos con Datos del Cliente.
 
-El Cliente puede solicitar acceso, corrección, exportación o eliminación a través de los mecanismos disponibles o del canal de soporte. El formato, alcance, costos si los hubiera y plazo de exportación deben establecerse en la orden comercial o en [COMPLETAR: procedimiento de exportación]. La eliminación puede estar sujeta a obligaciones legales, instrucciones del Cliente, litigios y copias de respaldo según la Política de Privacidad y el DPA.
+El Cliente puede solicitar acceso, corrección, exportación o eliminación a través de los mecanismos disponibles o del canal de soporte. Las solicitudes se gestionan por MyManageRH.ar@gmail.com, con entrega en PDF para documentación de usuarios y Excel (.xlsx) para información empresarial, previo a la verificación de autorización. La eliminación puede estar sujeta a obligaciones legales, instrucciones del Cliente, litigios y copias de respaldo según la Política de Privacidad.
 
 ## 11. Documentos y gestión documental
 
@@ -144,7 +144,7 @@ Los cambios de precio deben notificarse según el contrato y la normativa aplica
 
 ## 16. Pruebas gratuitas y promociones
 
-No se establecen aquí pruebas gratuitas ni promociones generales. Si se ofrece una prueba o promoción, sus condiciones, duración, alcance, requisitos de conversión a un Plan pago y forma de cancelación deberán informarse antes de su aceptación. [COMPLETAR: confirmar si existen ofertas vigentes y dónde se publican sus condiciones].
+No existen pruebas gratuitas ni promociones generales vigentes. Si se ofrece una prueba o promoción en el futuro, sus condiciones, duración, alcance, conversión a un Plan pago y forma de cancelación se informarán antes de su aceptación.
 
 ## 17. Disponibilidad y mantenimiento
 
@@ -156,8 +156,9 @@ Puede haber mantenimiento, actualizaciones, incidentes, interrupciones de conect
 
 El soporte se presta por los canales y dentro del alcance indicados en el Plan o contrato. No se prometen horarios ni tiempos de respuesta generales en estos Términos.
 
-- **Canal de soporte:** [COMPLETAR: correo, formulario o portal operativo].
-- **Horario y tiempos comprometidos, si existen:** [COMPLETAR: según Plan o SLA firmado].
+- **Canal de soporte:** MyManageRH.ar@gmail.com.
+- **Horario:** lunes a viernes, de 12:00 a 20:00, hora argentina (UTC-3).
+- **SLA:** no existe un SLA ni un plazo contractual garantizado de respuesta.
 
 El Cliente debe aportar información suficiente para diagnosticar una consulta y evitar incluir datos personales innecesarios.
 
@@ -177,7 +178,7 @@ Los componentes de terceros se rigen además por sus propias licencias. El Clien
 
 El Servicio puede conectarse con proveedores o sistemas externos para infraestructura, correo, SMS, almacenamiento, autenticación u otras funciones. La integración efectiva depende de la configuración y el Plan. Los proveedores pueden tener términos y políticas propios.
 
-MyManageRH no controla los sistemas de terceros ni garantiza su disponibilidad. El uso de una integración no autoriza a MyManageRH a ampliar las finalidades de tratamiento descritas en la Política de Privacidad. El inventario vigente de subencargados debe completarse en [COMPLETAR: URL o anexo de proveedores, finalidades y ubicaciones].
+MyManageRH no controla los sistemas de terceros ni garantiza su disponibilidad. El uso de una integración no autoriza a MyManageRH a ampliar las finalidades de tratamiento descritas en la Política de Privacidad. Entre los proveedores informados se encuentran Contabo para infraestructura, Mesi Hosting para alojamiento administrativo y servicios asociados, Amazon SES integrado a través de Mesi Hosting para el envío de correos electrónicos y Hostinger para administración del dominio.
 
 ## 22. Confidencialidad
 
@@ -199,7 +200,7 @@ Cuando sea legal y operativamente posible, MyManageRH avisará al Cliente, expli
 
 El Cliente puede terminar el Servicio conforme a su contrato u orden comercial. MyManageRH puede terminarlo por incumplimiento material no subsanado, imposibilidad legal de continuar o los supuestos expresamente pactados, con aviso y oportunidad de subsanar cuando corresponda.
 
-Al terminar, se deshabilitarán los accesos según el proceso aplicable. El Cliente debe solicitar y descargar la exportación de Datos del Cliente durante el período acordado: [COMPLETAR: período y procedimiento de exportación]. Luego, los datos se devolverán o eliminarán conforme al contrato, DPA, obligaciones legales y criterios de conservación de la Política de Privacidad; no se fija aquí un plazo que no haya sido definido.
+Al terminar, el Cliente puede mantener su cuenta en modo lectura para consultar los datos sin utilizar los servicios. También puede solicitar por MyManageRH.ar@gmail.com la eliminación completa. En ese caso, MyManageRH buscará todos los documentos y datos existentes en la base de datos, empaquetará la información en un ZIP y eliminará completamente la cuenta y sus datos dentro de los 14 días a un mes siguientes a la solicitud. Los plazos concretos de conservación continuarán sujetos al contrato y las obligaciones aplicables.
 
 Las cláusulas que por su naturaleza deban subsistir, como propiedad intelectual, confidencialidad, pagos devengados, responsabilidad y obligaciones legales, continuarán vigentes.
 
@@ -229,11 +230,11 @@ La falta de aceptación de una modificación que requiera consentimiento puede i
 
 Las comunicaciones operativas podrán cursarse dentro de la Plataforma, al correo asociado a la Cuenta o a los contactos que el Cliente registre. El Cliente debe mantener esos canales actualizados y revisar avisos relevantes.
 
-Las notificaciones legales se enviarán a los domicilios y canales constituidos en el contrato o, si no existen, a [COMPLETAR: canal y domicilio válidos para notificaciones]. Los mensajes automáticos de la Plataforma no reemplazan una notificación formal cuando la ley exija otro medio.
+Las notificaciones legales se enviarán a los domicilios y canales constituidos en el contrato o, si no existen, a MyManageRH.ar@gmail.com. Los mensajes automáticos de la Plataforma no reemplazan una notificación formal cuando la ley exija otro medio.
 
 ## 31. Ley aplicable y jurisdicción
 
-Estos Términos se interpretan conforme a las leyes de la República Argentina, sin perjuicio de normas imperativas y derechos que no puedan renunciarse. **Jurisdicción y tribunales competentes:** [COMPLETAR: sede y jurisdicción territorial aplicable].
+Estos Términos se interpretan conforme a las leyes de la República Argentina, sin perjuicio de normas imperativas y derechos que no puedan renunciarse. La sede y los tribunales competentes no están implementados en una cláusula definitiva; mientras tanto, las consultas contractuales deben dirigirse a MyManageRH.ar@gmail.com.
 
 ## 32. Disposiciones generales
 
@@ -243,7 +244,9 @@ La falta de ejercicio de un derecho no implica renuncia. Ninguna parte puede ced
 
 ## 33. Contacto
 
-- **Soporte:** [COMPLETAR: canal operativo de soporte].
-- **Consultas legales:** [COMPLETAR: contacto legal].
-- **Privacidad:** privacy@mymanagerh.com.
-- **Identidad legal, CUIT y domicilio:** ver los campos pendientes de la sección 2.
+- **Soporte:** MyManageRH.ar@gmail.com.
+- **Consultas legales:** MyManageRH.ar@gmail.com.
+- **Privacidad:** MyManageRH.ar@gmail.com.
+- **Titulares:** Facundo Scandroli y Luciano Scandroli.
+- **CUIT:** no corresponde a una entidad jurídica identificada.
+- **Domicilio legal:** consultar mediante el canal de soporte.

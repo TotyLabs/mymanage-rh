@@ -5,20 +5,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="color-scheme" content="light" />
+  <noscript><style>.app-boot { display: none !important; }</style></noscript>
+  <style>
+    .app-boot {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 12px;
+      background: #f5f7fa;
+      color: #172033;
+      font: 500 14px/1.5 system-ui, sans-serif;
+    }
+    .app-boot__brand { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .app-boot__status { display: flex; align-items: center; gap: 9px; color: #5b677e; }
+    .app-boot__dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #3440b8;
+      animation: app-boot-pulse 900ms ease-in-out infinite alternate;
+    }
+    @keyframes app-boot-pulse { to { opacity: 0.35; transform: scale(0.8); } }
+    #app:not(:empty) + .app-boot { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .app-boot__dot { animation: none; }
+    }
+  </style>
   <title>Política de Privacidad de MyManageRH | MyManageRH</title>
-  <link rel="icon" type="image/svg+xml" href="assets/logo/logo-simbolo.svg">
+  <link rel="icon" type="image/svg+xml" href="/ui/assets/logo/logo-simbolo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=76" />
-  <link rel="stylesheet" href="auth.css?v=2" />
-  <link rel="stylesheet" href="landing.css?v=7" />
-  <link rel="stylesheet" href="select-role.css?v=71" />
+  <link rel="stylesheet" href="/ui/styles.css?v=76" />
+  <link rel="stylesheet" href="/ui/auth.css?v=2" />
+  <link rel="stylesheet" href="/ui/landing.css?v=7" />
+  <link rel="stylesheet" href="/ui/select-role.css?v=71" />
   <!-- ds.css y ds-pages.css van al final: definen los tokens y los componentes
        compartidos, y ajustan las pantallas internas. Las hojas públicas ya no
        declaran :root ni .btn/.badge globales, así que no los pisan. -->
-  <link rel="stylesheet" href="ds.css?v=2" />
-  <link rel="stylesheet" href="ds-pages.css?v=1" />
+  <link rel="stylesheet" href="/ui/ds.css?v=2" />
+  <link rel="stylesheet" href="/ui/ds-pages.css?v=2" />
   <meta name="description" content="Esta Política explica qué datos personales puede tratar MyManageRH, para qué, con quién se comparten y cómo pueden ejercerse los derechos de sus titulares. Se aplica al sitio y al Servicio SaaS de Recursos Humanos, incluidos administración de organizaciones, empleados, legajos, recibos, documentos, autenticación, firmas, notificaciones e integraciones habilitadas." />
   <meta name="robots" content="index,follow" />
   <meta property="og:type" content="website" />
@@ -26,7 +55,7 @@
   <meta property="og:locale" content="es_AR" />
   <meta property="og:title" content="Política de Privacidad de MyManageRH | MyManageRH" />
   <meta property="og:description" content="Esta Política explica qué datos personales puede tratar MyManageRH, para qué, con quién se comparten y cómo pueden ejercerse los derechos de sus titulares. Se aplica al sitio y al Servicio SaaS de Recursos Humanos, incluidos administración de organizaciones, empleados, legajos, recibos, documentos, autenticación, firmas, notificaciones e integraciones habilitadas." />
-  <meta property="og:url" content="https://mymanagerh.com/ui/?page=privacy" />
+  <meta property="og:url" content="https://mymanagerh.com/politica-de-privacidad" />
   <meta property="og:image" content="https://mymanagerh.com/ui/assets/social/mymanagerh-social-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -36,8 +65,8 @@
   <meta name="twitter:description" content="Esta Política explica qué datos personales puede tratar MyManageRH, para qué, con quién se comparten y cómo pueden ejercerse los derechos de sus titulares. Se aplica al sitio y al Servicio SaaS de Recursos Humanos, incluidos administración de organizaciones, empleados, legajos, recibos, documentos, autenticación, firmas, notificaciones e integraciones habilitadas." />
   <meta name="twitter:image" content="https://mymanagerh.com/ui/assets/social/mymanagerh-social-card.png" />
   <meta name="twitter:image:alt" content="MyManageRH - Gestión laboral con firma digital y auditoría inalterable" />
-  <link rel="canonical" href="https://mymanagerh.com/ui/?page=privacy" />
-  <script id="mymanage-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mymanagerh.com/#organization","name":"MyManageRH","url":"https://mymanagerh.com/ui/","logo":"https://mymanagerh.com/ui/assets/logo/logo-horizontal.svg","description":"Gestión laboral con firma electrónica de recibos, legajos y documentación laboral.","contactPoint":{"@type":"ContactPoint","contactType":"customer support","email":"mymanagerh.ar@gmail.com","availableLanguage":"Spanish"}},{"@type":"SoftwareApplication","@id":"https://mymanagerh.com/#software","name":"MyManageRH","url":"https://mymanagerh.com/ui/","description":"Plataforma web para centralizar legajos, recibos y documentación laboral.","applicationCategory":"BusinessApplication","operatingSystem":"Web","provider":{"@id":"https://mymanagerh.com/#organization"},"featureList":["Gestión centralizada de legajos digitales","Importación masiva desde Excel","Firma electrónica de documentación laboral","Auditoría y trazabilidad de documentos"]},{"@type":"WebSite","@id":"https://mymanagerh.com/#website","url":"https://mymanagerh.com/ui/","name":"MyManageRH","publisher":{"@id":"https://mymanagerh.com/#organization"},"inLanguage":"es-AR"},{"@type":"WebPage","@id":"https://mymanagerh.com/ui/?page=privacy#webpage","url":"https://mymanagerh.com/ui/?page=privacy","name":"Política de Privacidad de MyManageRH","description":"Esta Política explica qué datos personales puede tratar MyManageRH, para qué, con quién se comparten y cómo pueden ejercerse los derechos de sus titulares. Se aplica al sitio y al Servicio SaaS de Recursos Humanos, incluidos administración de organizaciones, empleados, legajos, recibos, documentos, autenticación, firmas, notificaciones e integraciones habilitadas.","isPartOf":{"@id":"https://mymanagerh.com/#website"},"inLanguage":"es-AR","about":{"@id":"https://mymanagerh.com/#organization"}}]}</script>
+  <link rel="canonical" href="https://mymanagerh.com/politica-de-privacidad" />
+  <script id="mymanage-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mymanagerh.com/#organization","name":"MyManageRH","url":"https://mymanagerh.com/ui/","logo":"https://mymanagerh.com/ui/assets/logo/logo-horizontal.svg","description":"Gestión laboral con firma electrónica de recibos, legajos y documentación laboral.","contactPoint":{"@type":"ContactPoint","contactType":"customer support","email":"mymanagerh.ar@gmail.com","availableLanguage":"Spanish"}},{"@type":"SoftwareApplication","@id":"https://mymanagerh.com/#software","name":"MyManageRH","url":"https://mymanagerh.com/ui/","description":"Plataforma web para centralizar legajos, recibos y documentación laboral.","applicationCategory":"BusinessApplication","operatingSystem":"Web","provider":{"@id":"https://mymanagerh.com/#organization"},"featureList":["Gestión centralizada de legajos digitales","Importación masiva desde Excel","Firma electrónica de documentación laboral","Auditoría y trazabilidad de documentos"]},{"@type":"WebSite","@id":"https://mymanagerh.com/#website","url":"https://mymanagerh.com/ui/","name":"MyManageRH","publisher":{"@id":"https://mymanagerh.com/#organization"},"inLanguage":"es-AR"},{"@type":"WebPage","@id":"https://mymanagerh.com/politica-de-privacidad#webpage","url":"https://mymanagerh.com/politica-de-privacidad","name":"Política de Privacidad de MyManageRH","description":"Esta Política explica qué datos personales puede tratar MyManageRH, para qué, con quién se comparten y cómo pueden ejercerse los derechos de sus titulares. Se aplica al sitio y al Servicio SaaS de Recursos Humanos, incluidos administración de organizaciones, empleados, legajos, recibos, documentos, autenticación, firmas, notificaciones e integraciones habilitadas.","isPartOf":{"@id":"https://mymanagerh.com/#website"},"inLanguage":"es-AR","about":{"@id":"https://mymanagerh.com/#organization"}}]}</script>
 </head>
 <body>
   <div id="serveWarning" class="serve-warning hidden">
@@ -52,12 +81,13 @@
 
   <div id="app">
     <div class="layout" data-shell="public">
+      <div class="route-progress" aria-hidden="true"><span></span></div>
       <a class="skip-link" href="#page" id="skipLink">Saltar al contenido</a>
 
       <header class="site-header" id="siteHeader">
         <div class="brand">
           <a href="/ui/" class="brand-link" aria-label="MyManageRH, ir al inicio">
-            <img class="brand-logo" src="./assets/logo/logo-horizontal.svg" alt="MyManageRH" width="158" height="28" decoding="async" />
+            <img class="brand-logo" src="/ui/assets/logo/logo-horizontal.svg" alt="MyManageRH" width="158" height="28" decoding="async" />
           </a>
         </div>
 
@@ -66,7 +96,7 @@
 
       <nav class="app-nav" id="headerNav" aria-label="Navegación principal"></nav>
 
-      <main id="page" class="page container" tabindex="-1">
+      <main id="page" class="page container" tabindex="-1" data-prerendered-route="#/documentacion?docId=privacy">
     <div class="docs-container">
       <aside class="docs-sidebar">
         <div class="docs-sidebar-header">
@@ -79,11 +109,11 @@
       <ul>
         
             <li class="">
-              <a href="/ui/?page=terms">Términos y Condiciones de MyManageRH</a>
+              <a href="/terminos-y-condiciones">Términos y Condiciones de MyManageRH</a>
             </li>
           
             <li class="active">
-              <a href="/ui/?page=privacy">Política de Privacidad de MyManageRH</a>
+              <a href="/politica-de-privacidad">Política de Privacidad de MyManageRH</a>
             </li>
           
       </ul>
@@ -96,7 +126,7 @@
         <header class="docs-header">
           <div class="docs-header-left">
             <h1>Política de Privacidad de MyManageRH</h1>
-            <span class="docs-meta">Versión 1.0 · Última actualización: 2026-09-27 · Vigente desde: [COMPLETAR: fecha de entrada en vigencia]</span>
+            <span class="docs-meta">Versión 1.0 · Última actualización: 2026-11-25 · Vigente desde: 23 de noviembre de 2026</span>
           </div>
           <div class="docs-header-right">
             <button class="btn btn-outline btn-sm" onclick="window.print()">
@@ -119,13 +149,13 @@
   <section aria-labelledby="privacy-02-identidad">
     <h2 id="privacy-02-identidad">2. Identidad del responsable</h2>
     
-          <p>MyManageRH es el nombre bajo el que se ofrece el Servicio. La persona jurídica que actúa como responsable en los tratamientos propios de MyManageRH debe identificarse antes de publicar:</p>
+          <p>MyManageRH es el nombre comercial bajo el que se ofrece el software. Para los tratamientos propios de MyManageRH, los titulares responsables informados son Facundo Scandroli y Luciano Scandroli:</p>
           <ul>
-            <li><strong>Razón social y tipo societario:</strong> [COMPLETAR: entidad legal responsable de MyManageRH].</li>
-            <li><strong>CUIT:</strong> [COMPLETAR: CUIT].</li>
-            <li><strong>Domicilio:</strong> [COMPLETAR: domicilio legal].</li>
-            <li><strong>Contacto general:</strong> [COMPLETAR: canal operativo].</li>
-            <li><strong>Contacto de privacidad:</strong> privacy@mymanagerh.com [CONFIRMAR: casilla operativa y responsable].</li>
+            <li><strong>Prestadores informados:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>CUIT:</strong> no corresponde, porque no se identifica una sociedad ni entidad jurídica como titular.</li>
+            <li><strong>Domicilio legal:</strong> no se publica en esta sección. Puede consultarse mediante el canal de privacidad o soporte.</li>
+            <li><strong>Contacto general y de privacidad:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
+            <li><strong>Responsables operativos de solicitudes de privacidad:</strong> Facundo Scandroli y Luciano Scandroli.</li>
           </ul>
         
   </section>
@@ -186,7 +216,7 @@
     <h2 id="privacy-08-bases">8. Fundamento del tratamiento</h2>
     
           <p>El Cliente determina y documenta la base jurídica aplicable a los datos laborales que administra. Según el caso, puede incluir una obligación legal, una relación contractual, una instrucción válida u otra base reconocida por la Ley 25.326. El consentimiento se utiliza cuando resulta exigible o adecuado, pero no se presume como fundamento universal del tratamiento laboral.</p>
-          <p>Para datos que MyManageRH trata con finalidades propias, la base depende de la actividad: gestión de la relación contractual, obligaciones legales, solicitud de la persona, medidas razonables de seguridad u otra base jurídicamente admisible. Matriz por actividad: [COMPLETAR: bases jurídicas aprobadas].</p>
+          <p>Para datos que MyManageRH trata con finalidades propias, la base depende de la actividad: gestión de la relación contractual, obligaciones legales, solicitud de la persona, medidas razonables de seguridad u otra base jurídicamente admisible. La matriz detallada por actividad debe revisarse y aprobarse antes de una publicación definitiva.</p>
         
   </section>
 
@@ -209,31 +239,31 @@
   <section aria-labelledby="privacy-11-proveedores">
     <h2 id="privacy-11-proveedores">11. Proveedores y subencargados</h2>
     
-          <p>Para prestar el Servicio pueden utilizarse proveedores de infraestructura, correo, SMS, gestión de claves y entrega de tipografías. Entre las integraciones configurables identificadas se encuentran servicios compatibles con SMTP, Amazon SES, Gmail, Twilio, AWS KMS y Google Cloud KMS; la prestación efectiva depende de la configuración y el proveedor contratado. El sitio carga tipografías desde Google Fonts.</p>
-          <p>Antes de publicar debe completarse el inventario efectivo de proveedores, funciones, países, datos a los que acceden, subencargados y mecanismos de actualización: <strong>[COMPLETAR: lista vigente de proveedores y subencargados]</strong>. Los proveedores con acceso a datos deberán estar sujetos a obligaciones compatibles de confidencialidad, seguridad y uso limitado.</p>
+          <p>Para prestar el Servicio pueden utilizarse proveedores de infraestructura, correo, SMS, gestión de claves y entrega de tipografías. El listado público incluye los proveedores pagos informados y no necesariamente otros servicios técnicos o gratuitos utilizados por el sistema.</p>
+          <p>Los proveedores informados son Contabo para infraestructura, Mesi Hosting para alojamiento administrativo y servicios asociados, Amazon SES integrado a través de Mesi Hosting para el envío de correos electrónicos y Hostinger para administración del dominio. Google Fonts se utiliza para tipografías del sitio público.</p>
         
   </section>
 
   <section aria-labelledby="privacy-12-transferencias">
     <h2 id="privacy-12-transferencias">12. Transferencias internacionales</h2>
     
-          <p>Un proveedor de correo, infraestructura, tipografías, almacenamiento o gestión de claves puede procesar datos fuera de Argentina. La ubicación efectiva depende de los proveedores y configuraciones vigentes; los países y mecanismos jurídicos aplicables deben informarse con precisión.</p>
-          <p>Antes de publicar debe completarse: <strong>[COMPLETAR: países o regiones de procesamiento, proveedores involucrados y mecanismo de transferencia/salvaguardas aplicable]</strong>. Cuando exista una transferencia internacional, se aplicarán las condiciones y salvaguardas exigidas por la normativa argentina. No se presume que todos los países tengan un nivel adecuado de protección.</p>
+          <p>Un proveedor de infraestructura, correo, tipografías, almacenamiento o gestión de claves puede procesar datos fuera de Argentina. La ubicación efectiva depende de los proveedores y configuraciones vigentes.</p>
+          <p>El servidor principal se encuentra en Alemania. Amazon SES está integrado a través de Mesi Hosting para enviar correos electrónicos; la región efectiva no está confirmada y la garantía jurídica aplicable a posibles destinos adicionales debe verificarse en el DPA.</p>
         
   </section>
 
   <section aria-labelledby="privacy-13-retencion">
     <h2 id="privacy-13-retencion">13. Conservación y eliminación</h2>
     
-          <p>Los datos se conservan durante el tiempo necesario para la finalidad aplicable, la prestación del Servicio, las instrucciones del Cliente, la defensa de reclamos y las obligaciones legales. No se fija aquí un plazo numérico que no haya sido definido y validado.</p>
+          <p>Los datos se conservan durante el tiempo necesario para la finalidad aplicable, la prestación del Servicio, las instrucciones del Cliente, la defensa de reclamos y las obligaciones legales. Los plazos concretos dependen del contrato correspondiente y no se define un plazo uniforme en esta Política.</p>
           <ul>
-            <li><strong>Cuentas y administración:</strong> [DEFINIR PLAZO DE RETENCIÓN].</li>
-            <li><strong>Recibos, legajos y documentos:</strong> [DEFINIR PLAZO Y RESPONSABILIDAD DEL CLIENTE].</li>
-            <li><strong>Registros de auditoría y seguridad:</strong> [DEFINIR PLAZO DE RETENCIÓN].</li>
-            <li><strong>Copias de respaldo y eliminación definitiva:</strong> [DEFINIR CICLO Y PLAZO DE ELIMINACIÓN].</li>
-            <li><strong>Soporte y facturación:</strong> [DEFINIR PLAZO DE RETENCIÓN].</li>
+            <li><strong>Cuentas y administración:</strong> sujetos al contrato y al uso del Servicio.</li>
+            <li><strong>Recibos, legajos y documentos:</strong> sujetos al contrato con cada Cliente y a las obligaciones legales aplicables.</li>
+            <li><strong>Registros de auditoría y seguridad:</strong> sujetos al contrato y a la necesidad legítima de seguridad y cumplimiento.</li>
+            <li><strong>Copias de respaldo y eliminación definitiva:</strong> sujetas al proceso operativo y a las instrucciones de baja completa.</li>
+            <li><strong>Soporte y facturación:</strong> sujetos al contrato y a las obligaciones comerciales o legales aplicables.</li>
           </ul>
-          <p>Al terminar el Servicio, la información se exportará, devolverá, eliminará o conservará conforme al contrato y al DPA. Puede mantenerse durante el plazo necesario para cumplir obligaciones legales o atender reclamos; las copias de respaldo se eliminarán según un ciclo documentado.</p>
+          <p>Al terminar el Servicio, el Cliente puede conservar una cuenta en modo lectura, sin capacidad de utilizar los servicios, para consultar sus datos. También puede solicitar la eliminación completa. En ese caso, MyManageRH reúne todos los documentos y datos existentes en la base de datos, entrega un ZIP con la información y elimina completamente la cuenta y sus datos dentro de los 14 días a un mes siguientes a la solicitud.</p>
         
   </section>
 
@@ -241,7 +271,7 @@
     <h2 id="privacy-14-seguridad">14. Seguridad</h2>
     
           <p>MyManageRH adopta medidas técnicas y organizativas razonables para proteger los datos frente a acceso, pérdida, alteración o divulgación no autorizados. Según la función y configuración, pueden incluir autenticación, controles de roles y Organización, gestión de sesiones, registros de actividad, protección de comunicaciones y controles de integridad documental.</p>
-          <p>El nivel de protección depende también del Cliente, sus permisos, dispositivos, canales, Credenciales y configuración. Ningún sistema puede garantizar seguridad absoluta. Las medidas efectivamente aplicadas deben documentarse en el DPA o anexo de seguridad: [COMPLETAR: referencia al anexo actualizado].</p>
+          <p>El nivel de protección depende también del Cliente, sus permisos, dispositivos, canales, Credenciales y configuración. Ningún sistema puede garantizar seguridad absoluta. MyManageRH cuenta con un DPA publicado en su documentación contractual y las medidas efectivamente aplicadas se documentan en ese acuerdo y sus anexos.</p>
         
   </section>
 
@@ -264,8 +294,8 @@
   <section aria-labelledby="privacy-17-ejercer-derechos">
     <h2 id="privacy-17-ejercer-derechos">17. Cómo ejercer derechos</h2>
     
-          <p>La persona puede escribir a <a href="mailto:privacy@mymanagerh.com">privacy@mymanagerh.com</a> indicando su nombre, medio de respuesta, derecho que desea ejercer y la información necesaria para localizar los datos. MyManageRH podrá pedir información razonable para verificar identidad y evitar entregar o modificar datos de otra persona.</p>
-          <p>Si los datos corresponden a una Organización Cliente, MyManageRH podrá derivar la solicitud al Cliente e informarlo al titular cuando sea apropiado. Canal y procedimiento: [CONFIRMAR: responsable de privacidad y proceso operativo].</p>
+          <p>La persona puede escribir a <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a> indicando su nombre, medio de respuesta, derecho que desea ejercer y la información necesaria para localizar los datos. MyManageRH podrá pedir información razonable para verificar identidad y evitar entregar o modificar datos de otra persona.</p>
+          <p>Si los datos corresponden a una Organización Cliente, MyManageRH podrá derivar la solicitud al Cliente e informarlo al titular cuando sea apropiado. Las solicitudes se reciben mediante <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>, pueden requerir autenticación de cuenta y verificaciones adicionales, y los datos laborales se derivan al contacto autorizado de la empresa correspondiente.</p>
         
   </section>
 
@@ -279,9 +309,9 @@
   <section aria-labelledby="privacy-19-cookies">
     <h2 id="privacy-19-cookies">19. Cookies y tecnologías similares</h2>
     
-          <p>La Plataforma utiliza mecanismos necesarios para autenticación, seguridad y funcionamiento de sesiones, incluidos cookies de sesión y almacenamiento local del navegador según el flujo utilizado. Si la persona activa “Recordar mis datos”, el navegador puede conservar su nombre o correo para autocompletar; esa opción no está destinada a guardar contraseñas.</p>
-          <p>El sitio público carga tipografías desde Google Fonts; el navegador se conecta con Google y puede transmitir datos técnicos de conexión, como dirección IP y datos del navegador. Inventario de cookies, proveedores, ubicaciones y preferencias: [COMPLETAR: inventario y mecanismo de preferencias].</p>
-          <p>Al momento de esta versión no se identificaron herramientas de publicidad o analítica de terceros en el sitio. [CONFIRMAR esta condición en producción]. Si se incorporan tecnologías de medición o publicidad, esta Política deberá actualizarse antes de activarlas y se solicitará consentimiento cuando la ley lo requiera.</p>
+          <p>La Plataforma utiliza una cookie de sesión necesaria para autenticación y seguridad. El navegador puede conservar opcionalmente el correo electrónico y, si corresponde, el nombre al activar “Recordar mis datos”; esa opción utiliza almacenamiento local y no guarda contraseñas, DNI ni CUIL. También se conserva temporalmente el destino de navegación y el rol seleccionado para completar operaciones de acceso y recuperación.</p>
+          <p>El sitio público carga tipografías desde Google Fonts; el navegador se conecta con Google y puede transmitir datos técnicos de conexión, como dirección IP y datos del navegador.</p>
+          <p>Al momento de esta versión no se identificaron herramientas de publicidad o analítica de terceros en el código revisado. Esta condición no se considera confirmada definitivamente en producción y debe volver a verificarse antes de publicar una versión final.</p>
         
   </section>
 
@@ -304,7 +334,7 @@
   <section aria-labelledby="privacy-22-agregados">
     <h2 id="privacy-22-agregados">22. Datos anonimizados o agregados</h2>
     
-          <p>El sistema genera métricas operativas para observar el funcionamiento del Servicio. El uso de métricas agregadas fuera de la prestación al Cliente y el método para impedir la reidentificación deben confirmarse: [COMPLETAR: alcance, anonimización y finalidades autorizadas]. No se presentarán datos como anónimos si una persona puede ser razonablemente identificada.</p>
+          <p>El sistema genera métricas operativas y estadísticas de uso para observar el funcionamiento del Servicio. Estas métricas sirven para medir estadísticas del sistema y no incluyen datos de empleados. No se publicará información agregada que permita identificar razonablemente a una persona.</p>
         
   </section>
 
@@ -319,8 +349,8 @@
   <section aria-labelledby="privacy-24-modificaciones">
     <h2 id="privacy-24-modificaciones">24. Modificaciones de la Política</h2>
     
-          <p>Cada versión indicará su fecha de actualización y entrada en vigencia. Los cambios se publicarán en <a href="/ui/?page=privacy">Política de Privacidad</a> y podrán comunicarse por la Plataforma o por correo. Los cambios materiales se informarán antes de su vigencia y se solicitará nueva aceptación cuando la ley lo exija.</p>
-          <p>El uso continuado del Servicio no reemplaza una aceptación expresa cuando sea necesaria. Archivo de versiones anteriores: [COMPLETAR: mecanismo de consulta].</p>
+          <p>Cada versión indicará su fecha de actualización y entrada en vigencia. Los cambios se publicarán en <a href="/politica-de-privacidad">Política de Privacidad</a> y podrán comunicarse por la Plataforma o por correo. Los cambios materiales se informarán antes de su vigencia y se solicitará nueva aceptación cuando la ley lo exija.</p>
+          <p>El uso continuado del Servicio no reemplaza una aceptación expresa cuando sea necesaria. Las versiones internas existen, pero todavía no hay una página pública de consulta del historial.</p>
         
   </section>
 
@@ -328,9 +358,11 @@
     <h2 id="privacy-25-contacto">25. Contacto</h2>
     
           <ul>
-            <li><strong>Privacidad y derechos de titulares:</strong> <a href="mailto:privacy@mymanagerh.com">privacy@mymanagerh.com</a> [CONFIRMAR: canal operativo].</li>
-            <li><strong>Soporte del Servicio:</strong> [COMPLETAR: correo, formulario o portal].</li>
-            <li><strong>Titular legal, CUIT y domicilio:</strong> [COMPLETAR: datos de la sección 2].</li>
+            <li><strong>Privacidad y derechos de titulares:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
+            <li><strong>Soporte del Servicio:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>, lunes a viernes de 12:00 a 20:00, hora argentina (UTC-3). No existe un SLA.</li>
+            <li><strong>Titulares:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>CUIT:</strong> no corresponde a una entidad jurídica identificada.</li>
+            <li><strong>Domicilio legal:</strong> consultar mediante el canal de soporte.</li>
           </ul>
         
   </section>
@@ -360,9 +392,9 @@
       <footer class="footer">
         <div class="footer-content">
           <div class="footer-legal">
-            <a href="/ui/?page=terms">Términos y Condiciones</a>
+            <a href="/terminos-y-condiciones">Términos y Condiciones</a>
             <span class="separator" aria-hidden="true">|</span>
-            <a href="/ui/?page=privacy">Política de Privacidad</a>
+            <a href="/politica-de-privacidad">Política de Privacidad</a>
           </div>
           <div class="footer-copyright">
             © 2026 MyManageRH
@@ -371,12 +403,16 @@
       </footer>
     </div>
   </div>
+  <div class="app-boot" role="status" aria-live="polite">
+    <span class="app-boot__brand">MyManageRH</span>
+    <span class="app-boot__status"><span class="app-boot__dot" aria-hidden="true"></span>Preparando tu espacio…</span>
+  </div>
 
   <script>
     if (location.protocol === 'file:') {
       document.getElementById('serveWarning').classList.remove('hidden');
     }
   </script>
-    <script type="module" src="app.js?v=139"></script>
+    <script type="module" src="/ui/app.js?v=146"></script>
 </body>
 </html>

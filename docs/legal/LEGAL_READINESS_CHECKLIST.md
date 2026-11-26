@@ -12,7 +12,7 @@ Este checklist define los mínimos legales y de compliance que deben cerrarse an
 
 | Bloqueante | Estado | Responsable |
 | --- | --- | --- |
-| Jurisdicción y ley aplicable definidas | DEFINIDA: República Argentina (CABA) | Legal |
+| Jurisdicción y ley aplicable definidas | Ley argentina definida; sede y tribunales pendientes de implementación contractual | Legal |
 | DPA adaptado al cliente y jurisdicción | BASE OPERATIVA LISTA (requiere revisión legal por cliente) | Legal/Privacidad |
 | Política de Privacidad publicada o incorporada al contrato | BASE OPERATIVA LISTA (requiere revisión legal) | Legal/Privacidad |
 | Subprocesadores listados | DEFINIDOS: AWS, Twilio, Google/SMTP | Legal/Operaciones |

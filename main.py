@@ -501,12 +501,22 @@ async def sitemap_xml():
 
 @app.get("/terms", include_in_schema=False)
 async def terms_redirect():
-    return RedirectResponse(url="/ui/?page=terms")
+    return RedirectResponse(url="/terminos-y-condiciones")
 
 
 @app.get("/privacy", include_in_schema=False)
 async def privacy_redirect():
-    return RedirectResponse(url="/ui/?page=privacy")
+    return RedirectResponse(url="/politica-de-privacidad")
+
+
+@app.get("/terminos-y-condiciones", include_in_schema=False)
+async def terms_public_page():
+    return FileResponse(str(UI_DIR / "prerender" / "terms.html"), media_type="text/html")
+
+
+@app.get("/politica-de-privacidad", include_in_schema=False)
+async def privacy_public_page():
+    return FileResponse(str(UI_DIR / "prerender" / "privacy.html"), media_type="text/html")
 
 
 @app.get("/documentacion", include_in_schema=False)
