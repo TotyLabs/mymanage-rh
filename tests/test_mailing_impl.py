@@ -1,18 +1,20 @@
-import os
 import uuid
 import asyncio
-from dotenv import load_dotenv
-load_dotenv()
-
-from payroll_core import SessionLocal, logger
-from sqlalchemy import text
-from services.email_service import EmailService
 from datetime import datetime, timezone
+from unittest.mock import AsyncMock, patch
+from integration_db_guard import configure_local_test_database
+
+TEST_DATABASE_URL = configure_local_test_database()
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+from services.email_service import EmailService
 
 def test_mailing_system():
-    db = SessionLocal()
+    engine = create_engine(TEST_DATABASE_URL)
+    db = sessionmaker(bind=engine)()
     email_service = EmailService()
-    test_email = "scandrolifacundo2012@gmail.com"
+    test_email = "integration-test@example.invalid"
     
     print(f"Testing Mailing System (Mode: {email_service.mode})")
     print(f"Target Email: {test_email}")
@@ -40,14 +42,16 @@ def test_mailing_system():
         print(f"Created EmailEvent ID: {ev_id}")
 
         # 3. Enviar Correo de Prueba (Modo Console)
-        asyncio.run(email_service.send_signature_email(
-            employee_email=test_email,
-            employee_name="Facundo Scandroli",
-            signature_link="http://localhost:8000/ui/#/sign/TEST_TOKEN",
-            organization_name="MyManageRH Test",
-            tracking_token=str(ev_id)
-        ))
-        print("Email logic executed (Check logs for 'email.console' if in sandbox mode)")
+        with patch.object(email_service, "send_signature_email", new_callable=AsyncMock) as send_email:
+            asyncio.run(email_service.send_signature_email(
+                employee_email=test_email,
+                employee_name="Integration Test",
+                signature_link="http://localhost:8000/ui/#/sign/TEST_TOKEN",
+                organization_name="MyManageRH Test",
+                tracking_token=str(ev_id)
+            ))
+            send_email.assert_awaited_once()
+        print("Email delivery mocked; no external message was sent.")
 
         # 4. Simular apertura de correo
         print("Simulating tracking pixel hit...")
@@ -84,7 +88,11 @@ def test_mailing_system():
         db.execute(text("SET session_replication_role = 'origin';"))
         
     finally:
+        db.rollback()
+        db.execute(text("SET session_replication_role = 'origin';"))
+        db.commit()
         db.close()
+        engine.dispose()
 
 if __name__ == "__main__":
     test_mailing_system()

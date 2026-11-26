@@ -253,6 +253,8 @@ class EmailService:
 
         if security not in {"ssl", "starttls", "none"}:
             raise ValueError(f"SMTP_SECURITY inválido: {security}")
+        if config.PRODUCTION and security == "none":
+            raise ValueError("SMTP_SECURITY=none no está permitido en producción")
 
         msg = self._build_message(
             to=to,

@@ -2,8 +2,8 @@
  * TOS Acceptance State Management
  * Handles localStorage caching and backend persistence.
  */
-import { apiFetch, showToast } from './common.js?v=124';
-import { TOS_VERSION } from './constants.js?v=124';
+import { apiFetch, showToast } from './common.js?v=125';
+import { TOS_CONTENT_SHA256, TOS_VERSION } from './constants.js?v=125';
 
 const STORAGE_KEY = 'tos_acceptance_v1';
 
@@ -20,14 +20,22 @@ export const tosAcceptance = {
     if (!user) return true; // Public pages are allowed
 
     // 1. Check user object from backend (Source of Truth)
-    if (user.tos_accepted && user.tos_version === TOS_VERSION) {
-      this._saveToLocal(user.id, TOS_VERSION);
+    if (
+      user.tos_accepted &&
+      user.tos_version === TOS_VERSION &&
+      user.tos_content_sha256 === TOS_CONTENT_SHA256
+    ) {
+      this._saveToLocal(user.id, TOS_VERSION, TOS_CONTENT_SHA256);
       return true;
     }
 
     // 2. Check localStorage (Cache)
     const cached = this._loadFromLocal(user.id);
-    if (cached && cached.tosVersion === TOS_VERSION) {
+    if (
+      cached &&
+      cached.tosVersion === TOS_VERSION &&
+      cached.tosContentSha256 === TOS_CONTENT_SHA256
+    ) {
       return true;
     }
 
@@ -43,10 +51,13 @@ export const tosAcceptance = {
     try {
       await apiFetch('/api/auth/accept-tos', {
         method: 'POST',
-        body: { tos_version: TOS_VERSION }
+        body: {
+          tos_version: TOS_VERSION,
+          tos_content_sha256: TOS_CONTENT_SHA256
+        }
       });
 
-      this._saveToLocal(user.id, TOS_VERSION);
+      this._saveToLocal(user.id, TOS_VERSION, TOS_CONTENT_SHA256);
       return true;
     } catch (error) {
       console.error('Failed to persist TOS acceptance:', error);
@@ -55,11 +66,12 @@ export const tosAcceptance = {
     }
   },
 
-  _saveToLocal(userId, version) {
+  _saveToLocal(userId, version, contentSha256) {
     const data = {
       userId,
       acceptedAt: new Date().toISOString(),
-      tosVersion: version
+      tosVersion: version,
+      tosContentSha256: contentSha256
     };
     localStorage.setItem(`${STORAGE_KEY}_${userId}`, JSON.stringify(data));
   },

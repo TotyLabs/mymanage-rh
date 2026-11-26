@@ -123,10 +123,10 @@ async function loadNotifications() {
                         ${n.is_read ? '' : '<span class="unread-dot"></span>'}
                         ${directionLabel}
                     </div>
-                    <div class="text-slate-700 mb-8">${n.message}</div>
+                    <div class="text-slate-700 mb-8">${escapeHtml(n.message)}</div>
                     <div class="notification-meta">
                         ${date} 
-                        ${n.has_file ? `| <a href="/api/notifications/${n.id}/file" target="_blank" class="text-brand-600 font-medium">📎 Ver adjunto</a>` : ''}
+                        ${n.has_file ? `| <a href="/api/notifications/${n.id}/file" target="_blank" class="text-brand-600 font-medium">📎 Descargar adjunto</a>` : ''}
                     </div>
                 </div>
                 <div class="notification-actions">
@@ -160,3 +160,8 @@ window.markAsRead = async (id) => {
         if (window.updateNotificationBadges) window.updateNotificationBadges();
     } catch (e) {}
 };
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+}

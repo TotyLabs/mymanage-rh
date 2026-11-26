@@ -156,6 +156,7 @@ def validate_and_fetch_signature_request(
         LEFT JOIN users u ON u.id = nr.user_id
         LEFT JOIN employees e ON e.id = sr.employee_id OR e.id = pr.employee_id OR e.id = u.employee_id
         WHERE sr.token_hash = :h
+          AND o.is_active = true
           AND (pr.id IS NOT NULL OR nr.id IS NOT NULL)
         {lock_clause}
     """), {"h": t_hash}).fetchone()

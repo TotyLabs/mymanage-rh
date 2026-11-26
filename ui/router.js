@@ -1,12 +1,12 @@
 /**
  * Router con separación de roles y protección de rutas.
  */
-import { getMe, logoutSession } from './common.js?v=124';
-import { tosAcceptance } from './tos-acceptance.js?v=124';
-import { ROUTES } from './constants.js?v=124';
+import { getMe, logoutSession } from './common.js?v=125';
+import { tosAcceptance } from './tos-acceptance.js?v=125';
+import { ROUTES } from './constants.js?v=125';
 import { clearPageSchema, getLegalDocumentRoute, updatePageSeo } from './seo.js?v=20261125';
 
-const VERSION = '144';
+const VERSION = '145';
 
 const loadPage = (page) => import(`./pages/${page}.js?v=${VERSION}`);
 
@@ -292,7 +292,7 @@ export function initRouter() {
 
       // 2.3 TOS & Onboarding Gate Guard
       if (user && user.user_status === 'active' && path !== ROUTES.root) {
-        const needsOnboarding = user.role === 'admin' && (!user.tos_accepted || !user.organization_cuit);
+        const needsOnboarding = user.role === 'admin' && (!tosAcceptance.check(user) || !user.organization_cuit);
         const needsTos = user.role === 'employee' && !tosAcceptance.check(user);
 
         if (needsOnboarding) {

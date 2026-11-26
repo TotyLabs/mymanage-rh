@@ -69,6 +69,8 @@ Notas: el sistema registra intentos fallidos, puede bloquear temporalmente la cu
 | `POST` | `/api/auth/forgot-password` | Solicitud de recuperación. | Público |
 | `POST` | `/api/auth/reset-password` | Cambio con token de recuperación. | Público |
 
+`register-employee` y `register-lightweight` solo vinculan legajos preinscriptos; sin invitación vigente, el email enviado debe coincidir con el contacto ya registrado para el empleado. La cuenta se confirma por OTP.
+
 ### 5.2 Recibos
 
 | Método | Endpoint | Descripción | Rol |
@@ -159,13 +161,13 @@ Notas: el sistema registra intentos fallidos, puede bloquear temporalmente la cu
 | `POST` | `/api/documents/{document_id}/archive` | Archiva documento. | Admin |
 | `POST` | `/api/documents/{document_id}/restore` | Restaura documento. | Admin |
 | `DELETE` | `/api/documents/{document_id}` | Elimina según lifecycle. | Admin |
-| `GET` | `/api/audit/{document_id}` | Consulta evidencia/auditoría. | Autenticado |
-| `GET` | `/api/audit/{verification_id}/pdf` | Descarga evidencia PDF. | Autenticado |
+| `GET` | `/api/audit/{document_id}` | Consulta evidencia/auditoría. | Admin de organización o empleado propietario |
+| `GET` | `/api/audit/{verification_id}/pdf` | Descarga evidencia PDF. | Admin de organización o empleado propietario |
 | `GET` | `/pki/root_ca.crt` | Certificado público root CA. | Público |
 | `GET` | `/pki/root_ca.crl` | Lista CRL pública. | Público |
 | `GET/POST` | `/pki/ocsp` | Endpoint OCSP o servicio PKI. | Público |
 | `GET` | `/health` | Liveness. | Público/controlado |
-| `GET` | `/health/deep` | Readiness y métricas básicas. | Operaciones |
+| `GET` | `/health/deep` | Readiness y métricas básicas. | Administrador autenticado |
 
 ## 6. Rate limits observados
 

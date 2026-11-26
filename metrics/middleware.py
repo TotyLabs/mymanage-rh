@@ -1,5 +1,6 @@
 import time
 import asyncio
+import re
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from payroll_core import logger
@@ -18,7 +19,12 @@ class MetricsMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         # 1. Skip static UI files or metrics endpoint itself to avoid self-reinforcing metrics
-        path = request.url.path
+        path = re.sub(
+            r"(?i)(/sign/|/api/signature-requests/)[^/]+",
+            r"\1[redacted]",
+            request.url.path,
+        )
+        path = re.sub(r"(?i)(?<=/)[a-f0-9]{64}(?=/|$)", "[redacted]", path)
         if path.startswith("/ui/") or path == "/metrics" or path == "/favicon.ico":
             return await call_next(request)
 

@@ -1,5 +1,6 @@
 ﻿from fastapi import Request
 import os
+import ipaddress
 
 def get_real_ip(request: Request) -> str:
     """
@@ -12,11 +13,17 @@ def get_real_ip(request: Request) -> str:
     trusted_proxies = ["127.0.0.1", "::1"]
     
     if PRODUCTION and client_ip in trusted_proxies:
-        cf_ip = request.headers.get("CF-Connecting-IP")
-        if cf_ip: return cf_ip.strip()
         forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded: return forwarded.split(",")[0].strip()
+        if forwarded:
+            try:
+                return str(ipaddress.ip_address(forwarded.split(",")[0].strip()))
+            except ValueError:
+                pass
         real_ip = request.headers.get("X-Real-IP")
-        if real_ip: return real_ip.strip()
+        if real_ip:
+            try:
+                return str(ipaddress.ip_address(real_ip.strip()))
+            except ValueError:
+                pass
 
     return client_ip

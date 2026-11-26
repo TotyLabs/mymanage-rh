@@ -1,4 +1,5 @@
 import { apiFetch, showError, showSuccess, withLoader } from '../common.js';
+import { TOS_CONTENT_SHA256, TOS_VERSION } from '../constants.js?v=125';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(id.startsWith('#') ? id : `#${id}`);
@@ -13,6 +14,9 @@ export async function render(container) {
     location.hash = '#/select-role';
     return;
   }
+  const hasCurrentTosAcceptance = user.tos_accepted
+    && user.tos_version === TOS_VERSION
+    && user.tos_content_sha256 === TOS_CONTENT_SHA256;
 
   container.innerHTML = `
     <section class="auth-shell">
@@ -69,16 +73,13 @@ export async function render(container) {
 
           <div class="tos-container bg-gray-50 p-16 rounded border text-xs text-muted mb-24 max-h-200 overflow-y-auto">
             <h4 class="font-bold text-dark mb-8">Términos y Condiciones de Uso</h4>
-            <p>Al acceder y utilizar el sistema MyManageRH, usted acepta cumplir con los siguientes términos...</p>
-            <p>1. <strong>Confidencialidad:</strong> Usted es responsable de mantener la confidencialidad de su clave de acceso corporativa.</p>
-            <p>2. <strong>Uso Autorizado:</strong> El sistema debe utilizarse exclusivamente para la gestión de recibos de sueldo y firmas digitales de su personal.</p>
-            <p>3. <strong>Protección de Datos:</strong> MyManageRH cumple con la Ley de Protección de Datos Personales...</p>
-            <p class="mt-12"><em>Para leer los términos completos, haga clic en el enlace de ayuda en el pie de página.</em></p>
+            <p>La aceptación corresponde a la versión ${TOS_VERSION} de los Términos y Condiciones.</p>
+            <p class="mt-12"><a href="/terminos-y-condiciones" target="_blank" rel="noopener noreferrer">Leer los Términos y Condiciones completos</a></p>
           </div>
 
           <div class="form-group">
             <label class="checkbox-label">
-              <input id="acceptTos" type="checkbox" ${user.tos_accepted ? 'checked' : ''} />
+              <input id="acceptTos" type="checkbox" ${hasCurrentTosAcceptance ? 'checked' : ''} />
               <span class="text-sm font-semibold">He leído y acepto los Términos y Condiciones de Servicio</span>
             </label>
           </div>
@@ -123,7 +124,14 @@ export async function render(container) {
       try {
         await apiFetch('/api/organizations/me', {
           method: 'PATCH',
-          body: { name, cuit, email, accept_tos: true },
+          body: {
+            name,
+            cuit,
+            email,
+            accept_tos: true,
+            tos_version: TOS_VERSION,
+            tos_content_sha256: TOS_CONTENT_SHA256
+          },
         });
 
         // Invalidate user cache to force re-fetch in router

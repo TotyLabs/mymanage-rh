@@ -112,3 +112,46 @@ def test_renderer_resolves_legacy_root_template_path(tmp_path, monkeypatch):
 
     result = labor_model_service.render_instance(FakeSession(row), document_id, "test-org")
     assert Path(result["path"]).is_file()
+
+
+def test_renderer_encrypts_persisted_pdf_and_records_metadata(tmp_path, monkeypatch):
+    monkeypatch.setattr(labor_model_service, "ALLOWED_STORAGE_DIR", tmp_path / "storage")
+    monkeypatch.setattr(labor_model_service.config, "APP_ENCRYPTION_ENABLED", True)
+    model = labor_model_service.MODEL_CATALOG["TLG-INT-001"]
+    document_id = str(uuid4())
+    fields = {
+        field["key"]: f"Dato {index}"
+        for index, field in enumerate(model["fields"], start=1)
+    }
+    row = {
+        "id": document_id,
+        "template_code": "TLG-INT-001",
+        "template_path": model["template_path"],
+        "fields": fields,
+        "employee_id": None,
+        "status": "BORRADOR",
+        "rendered_pdf_path": None,
+    }
+    persisted = []
+
+    class FakeEncryptionService:
+        def encrypt_file_in_place(self, path, **kwargs):
+            Path(path).write_bytes(b"ciphertext")
+            return {"purpose": kwargs["purpose"], "storage_path": Path(path).name}
+
+        def persist_metadata_and_audit(self, _db, metadata, **kwargs):
+            persisted.append((metadata, kwargs))
+
+    monkeypatch.setattr(
+        labor_model_service,
+        "get_encryption_service",
+        lambda: FakeEncryptionService(),
+    )
+
+    result = labor_model_service.render_instance(
+        FakeSession(row), document_id, "test-org", "admin-id"
+    )
+
+    assert Path(result["path"]).read_bytes() == b"ciphertext"
+    assert persisted[0][0]["purpose"] == "labor_model_rendered_pdf"
+    assert persisted[0][1] == {"actor_id": "admin-id", "actor_type": "admin"}

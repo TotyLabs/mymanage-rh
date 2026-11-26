@@ -71,7 +71,12 @@ def generate_zip_temp(file_paths: List[str]) -> str:
             background_tasks.add_task(os.remove, path)
             return FileResponse(path)
     """
-    temp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip", prefix="payroll_export_")
+    from services.secure_temp import get_secure_temp_dir
+
+    temp = tempfile.NamedTemporaryFile(
+        delete=False, suffix=".zip", prefix="payroll_export_",
+        dir=str(get_secure_temp_dir()),
+    )
 
     with zipfile.ZipFile(temp.name, "w", zipfile.ZIP_DEFLATED) as z:
         for file_path in file_paths:

@@ -12,13 +12,14 @@ from fastapi import APIRouter, Request, Depends, HTTPException, Form, UploadFile
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from payroll_core import get_db, require_admin, audit, logger, safe_transaction, sanitize_text_input
+from payroll_core import get_db, require_admin, audit, logger, safe_remove_file, safe_transaction, sanitize_text_input
 
 router = APIRouter(prefix="/api/company-signers", tags=["company-signers"])
 
 import config
 STORAGE_BASE = Path(config.STORAGE_PATH)
 SIGNERS_DIR = STORAGE_BASE / "signatures" / "company"
+MAX_SIGNATURE_IMAGE_BYTES = 5 * 1024 * 1024
 
 
 @router.get("")
@@ -77,10 +78,14 @@ async def create_company_signer(
         
         # 1. Handle File Upload
         if signature_image and signature_image.filename:
-            img_bytes = await signature_image.read()
+            img_bytes = await signature_image.read(MAX_SIGNATURE_IMAGE_BYTES + 1)
+            if len(img_bytes) > MAX_SIGNATURE_IMAGE_BYTES:
+                raise HTTPException(413, "file_too_large")
             
         # 2. Handle Base64 (Canvas)
         elif signature_base64:
+            if len(signature_base64) > (MAX_SIGNATURE_IMAGE_BYTES * 4 // 3) + 256:
+                raise HTTPException(413, "file_too_large")
             try:
                 if "," in signature_base64:
                     header, encoded = signature_base64.split(",", 1)
@@ -162,16 +167,29 @@ async def delete_company_signer(
     try:
         with safe_transaction(db):
             existing = db.execute(
-                text("SELECT id FROM company_signers WHERE id = :id AND organization_id = :org"),
+                text("SELECT id, signature_image_path FROM company_signers WHERE id = :id AND organization_id = :org"),
                 {"id": signer_id, "org": org_id}
             ).fetchone()
 
             if not existing:
                 raise HTTPException(404, "firmante_no_encontrado")
 
+            signature_path = None
+            if existing.signature_image_path:
+                try:
+                    allowed_dir = SIGNERS_DIR.resolve()
+                    signature_path = Path(existing.signature_image_path).resolve()
+                    signature_path.relative_to(allowed_dir)
+                except (OSError, ValueError) as exc:
+                    logger.error("company_signer.invalid_signature_path signer_id=%s", signer_id)
+                    raise HTTPException(500, "error_al_eliminar_firmante") from exc
+
             db.execute(text("DELETE FROM company_signers WHERE id = :id"), {"id": signer_id})
             audit(db, org_id, "admin", user["id"], "DELETE_COMPANY_SIGNER", signer_id, {})
 
+        if signature_path and not safe_remove_file(signature_path):
+            logger.error("company_signer.signature_cleanup_failed signer_id=%s", signer_id)
+            raise HTTPException(500, "error_al_eliminar_firmante")
         return {"status": "ok"}
     except HTTPException:
         raise
@@ -225,7 +243,7 @@ async def get_signer_image(
     from fastapi.responses import FileResponse
 
     from payroll_core import sync_signer_image_from_db
-    image_path = sync_signer_image_from_db(db, signer_id)
+    image_path = sync_signer_image_from_db(db, signer_id, str(org_id))
 
     if not image_path:
         raise HTTPException(404, "firma_no_encontrada")

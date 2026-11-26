@@ -34,6 +34,11 @@ DRAIN_INTERVAL_SECONDS: float = float(os.getenv("WEBHOOK_DRAIN_INTERVAL", "10.0"
 REQUEST_TIMEOUT_SECONDS: float = float(os.getenv("WEBHOOK_TIMEOUT", "10.0"))
 
 
+def _require_webhook_secret() -> None:
+    if len(WEBHOOK_SECRET.strip().encode("utf-8")) < 32:
+        raise RuntimeError("PAYROLL_WEBHOOK_SECRET must contain at least 32 characters when webhooks are enabled")
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -47,6 +52,7 @@ def _idempotency_key(receipt_id: str, action: str) -> str:
 def _sign_payload(payload_bytes: bytes) -> str:
     """HMAC-SHA256 signature for the webhook payload."""
     import hmac as _hmac
+    _require_webhook_secret()
     return _hmac.new(
         WEBHOOK_SECRET.encode(), payload_bytes, hashlib.sha256
     ).hexdigest()
@@ -72,6 +78,8 @@ def enqueue_webhook(
     """
     if not WEBHOOK_URL:
         return
+
+    _require_webhook_secret()
 
     if "issued_at" not in payload:
         payload["issued_at"] = datetime.now(timezone.utc).isoformat()

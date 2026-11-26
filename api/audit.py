@@ -25,7 +25,7 @@ async def download_audit_pdf_report(
     Validates that the requesting user belongs to the same organization as the receipt.
     """
     row = db.execute(text("""
-        SELECT e.*, o.name as organization_name, r.organization_id
+        SELECT e.*, o.name as organization_name, r.organization_id, r.employee_id
         FROM signature_evidence e
         JOIN payroll_receipts r ON e.receipt_id = r.id
         JOIN organizations o ON r.organization_id = o.id
@@ -36,8 +36,11 @@ async def download_audit_pdf_report(
         raise HTTPException(404, "verificacion_no_encontrada")
 
     # C-004: Validate org membership
-    if str(user.get("organization_id")) != str(row["organization_id"]):
-        raise HTTPException(403, "not_authorized_for_this_organization")
+    is_admin = user.get("role") == "admin"
+    employee_id = user.get("employee_id")
+    is_owner = bool(employee_id and row["employee_id"]) and str(employee_id) == str(row["employee_id"])
+    if str(user.get("organization_id")) != str(row["organization_id"]) or not (is_admin or is_owner):
+        raise HTTPException(404, "verificacion_no_encontrada")
     
     # Generate PDF
     pdf_buffer = generate_audit_pdf(dict(row))
@@ -71,14 +74,29 @@ async def get_document_audit_trail(
             e.validation_checked_at
         FROM signature_evidence e
         JOIN payroll_receipts r ON e.receipt_id = r.id
-        WHERE e.receipt_id = :rid AND r.organization_id = :org_id
+        WHERE e.receipt_id = :rid
+          AND r.organization_id = :org_id
+          AND (:is_admin = true OR r.employee_id = :employee_id)
         ORDER BY e.signed_at ASC
-    """), {"rid": document_id, "org_id": user["organization_id"]}).mappings().fetchall()
+    """), {
+        "rid": document_id,
+        "org_id": user["organization_id"],
+        "is_admin": user.get("role") == "admin",
+        "employee_id": user.get("employee_id"),
+    }).mappings().fetchall()
 
     if not rows:
         # Check if the receipt exists at least
-        receipt = db.execute(text("SELECT id FROM payroll_receipts WHERE id = :rid AND organization_id = :org_id"), 
-                             {"rid": document_id, "org_id": user["organization_id"]}).fetchone()
+        receipt = db.execute(text("""
+            SELECT id FROM payroll_receipts
+            WHERE id = :rid AND organization_id = :org_id
+              AND (:is_admin = true OR employee_id = :employee_id)
+        """), {
+            "rid": document_id,
+            "org_id": user["organization_id"],
+            "is_admin": user.get("role") == "admin",
+            "employee_id": user.get("employee_id"),
+        }).fetchone()
         if not receipt:
             raise HTTPException(404, "documento_no_encontrado")
         

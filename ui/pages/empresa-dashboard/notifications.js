@@ -57,7 +57,7 @@ export function renderNotifications(container, notifs) {
       fl.href = url;
       fl.target = '_blank';
       fl.className = 'btn btn-secondary btn-sm';
-      fl.textContent = 'Ver Adjunto';
+      fl.textContent = 'Descargar Adjunto';
       actTd.appendChild(fl);
     } else {
       actTd.innerHTML = '<span class="small-muted">Sin adjuntos</span>';

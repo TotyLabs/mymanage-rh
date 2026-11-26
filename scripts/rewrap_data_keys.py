@@ -83,6 +83,9 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
 
+    if args.batch_size < 1:
+        logger.error("--batch-size must be greater than zero.")
+        sys.exit(2)
     if args.old_key_id == args.new_key_id:
         logger.error("old-key-id and new-key-id must be different.")
         sys.exit(1)
@@ -114,6 +117,7 @@ def main() -> None:
     total_rewrapped = 0
     total_errors = 0
 
+    remaining = None
     try:
         # Build query
         where_clauses = ["kms_key_id = :old_key_id"]
@@ -136,9 +140,9 @@ def main() -> None:
             logger.info("rewrap.nothing_to_do")
             return
 
-        # Process in batches
-        offset = 0
-        while offset < count_row:
+        # Use a stable cursor: processed rows leave the old-key filter.
+        last_id = None
+        while True:
             rows = db.execute(
                 text(f"""
                     SELECT id, file_id, organization_id, storage_path,
@@ -146,11 +150,14 @@ def main() -> None:
                            kms_key_id, kms_provider, purpose
                     FROM file_encryption_metadata
                     WHERE {where_sql}
-                    ORDER BY created_at
-                    LIMIT :limit OFFSET :offset
+                      AND (CAST(:last_id AS UUID) IS NULL OR id > CAST(:last_id AS UUID))
+                    ORDER BY id
+                    LIMIT :limit
                 """),
-                {**params, "limit": args.batch_size, "offset": offset},
+                {**params, "limit": args.batch_size, "last_id": last_id},
             ).mappings().fetchall()
+            if not rows:
+                break
 
             for row in rows:
                 total_processed += 1
@@ -239,7 +246,13 @@ def main() -> None:
                         file_id, org_id, str(exc),
                     )
 
-            offset += args.batch_size
+            last_id = str(rows[-1]["id"])
+
+        if not args.dry_run:
+            remaining = db.execute(
+                text(f"SELECT COUNT(*) FROM file_encryption_metadata WHERE {where_sql}"),
+                params,
+            ).scalar()
 
     finally:
         db.close()
@@ -252,6 +265,9 @@ def main() -> None:
         args.dry_run,
     )
 
+    if remaining:
+        logger.error("rewrap.incomplete remaining_old_key_records=%d", remaining)
+        total_errors += remaining
     if total_errors > 0:
         sys.exit(1)
 

@@ -39,7 +39,7 @@ No usar valores reales en documentación. Usar `.env.example` o `.env.template` 
 | `VAULT_TOKEN_FILE` | Ruta al token efímero entregado por Vault Agent. Preferido sobre `VAULT_TOKEN`. | Sí |
 | `VAULT_TOKEN` | Token de Vault; usar sólo si no se puede integrar Vault Agent. | Sí |
 | `APP_ENCRYPTION_LOCAL_MASTER_KEY` | Master key local sólo para dev/testing. | Sí |
-| `MAX_UPLOAD_SIZE_MB` | Límite de carga. | No |
+| `MAX_UPLOAD_SIZE_MB` | Límite de carga de la aplicación (por defecto 50 MiB). Si se modifica, ajustar también `client_max_body_size` en Nginx; la configuración versionada limita a 50 MiB. | No |
 | `MAX_PDF_PAGES` | Límite de páginas. | No |
 | `TOKEN_TTL_HOURS` | TTL de tokens de firma. | No |
 | `SESSION_TTL_HOURS` | TTL de sesiones. | No |
@@ -51,7 +51,7 @@ No usar valores reales en documentación. Usar `.env.example` o `.env.template` 
 | `X509_P12_PATH` | Ruta del bundle de firma. | No publicar ruta real |
 | `X509_P12_PASSWORD` | Password P12. | Sí |
 | `ROOT_CA_PATH`, `X509_CRL_PATH` | Certificados públicos/CRL. | No si son públicos |
-| `TSA_URL` | Servicio de timestamp. | No |
+| `TSA_URL` | Servicio de timestamp RFC 3161; obligatorio por HTTPS en producción. | Sí en producción |
 | `HSM_ENABLED`, `HSM_LIB_PATH`, `HSM_SLOT`, `HSM_PIN` | HSM/PKCS#11. SoftHSM solo en desarrollo/testing; HSM de hardware en producción. | `HSM_PIN` sí |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | SMS OTP. | SID/token sí |
 
@@ -230,9 +230,9 @@ Requisitos:
 | Endpoint | Uso |
 | --- | --- |
 | `/health` | Liveness simple. |
-| `/health/deep` | Readiness con DB, storage y métricas operativas. |
+| `/health/deep` | Readiness con DB, storage y métricas operativas (requiere administrador autenticado). |
 
-El health profundo no debe exponerse públicamente sin controles de red o autenticación perimetral.
+No expongas el health profundo sin controles de red o autenticación.
 
 ## 14. Troubleshooting
 

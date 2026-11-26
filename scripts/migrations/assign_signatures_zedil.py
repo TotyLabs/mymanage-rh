@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Assign signatures to ZEDIL S.A. users based on normalized name matching.
+Assign signatures to ZEDIL S.A. users using an explicit reviewed mapping.
 
 This script:
 - Reads signature files from storage/signatures/FIRMAS ZEDIL S.A./source
-- Matches them to users by normalized name (conservatively)
+- Uses unique name matches for dry-run suggestions only
+- Requires an explicit user_id-to-filename JSON mapping for execution
 - Creates user_signatures records with the correct storage paths
 """
 
@@ -51,7 +52,12 @@ def load_env() -> None:
             os.environ.setdefault(k.strip(), v.strip())
 
 
-def assign_signatures(execute: bool = False) -> Dict[str, object]:
+def assign_signatures(
+    execute: bool = False,
+    mapping_file: Optional[Path] = None,
+) -> Dict[str, object]:
+    if execute and mapping_file is None:
+        raise ValueError("--execute requires a reviewed --mapping-file.")
     load_env()
     db_url = os.getenv("DATABASE_URL")
     if not db_url:
@@ -67,8 +73,15 @@ def assign_signatures(execute: bool = False) -> Dict[str, object]:
     if not signature_dir.exists():
         raise FileNotFoundError(f"Signature directory not found: {signature_dir}")
     
-    signature_files = [p for p in signature_dir.iterdir() if p.is_file()]
-    signature_map = {normalize_name(p.stem): p for p in signature_files}
+    resolved_signature_dir = signature_dir.resolve()
+    signature_files = [
+        path for path in signature_dir.iterdir()
+        if path.is_file() and path.resolve().is_relative_to(resolved_signature_dir)
+    ]
+    files_by_name: Dict[str, list[Path]] = {}
+    files_by_filename = {p.name: p for p in signature_files}
+    for path in signature_files:
+        files_by_name.setdefault(normalize_name(path.stem), []).append(path)
     
     with engine.connect() as conn:
         # Get organization ID
@@ -109,6 +122,33 @@ def assign_signatures(execute: bool = False) -> Dict[str, object]:
         "signatures_matched": 0,
         "errors": [],
     }
+
+    users_by_name: Dict[str, list[str]] = {}
+    for user in users:
+        name = user.full_name or f"{user.first_name} {user.last_name or ''}".strip()
+        users_by_name.setdefault(normalize_name(name), []).append(str(user.user_id))
+
+    explicit_mapping = {}
+    if execute:
+        try:
+            explicit_mapping = json.loads(Path(mapping_file).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Unable to read signature mapping file: {exc}") from exc
+        if not isinstance(explicit_mapping, dict) or not all(
+            isinstance(user_id, str) and isinstance(filename, str)
+            for user_id, filename in explicit_mapping.items()
+        ):
+            raise ValueError("Mapping must be a JSON object of user_id to signature filename.")
+        known_user_ids = {str(user.user_id) for user in users}
+        unknown_users = set(explicit_mapping) - known_user_ids
+        if unknown_users:
+            raise ValueError(f"Mapping contains user IDs outside the organization: {sorted(unknown_users)}")
+        filenames = list(explicit_mapping.values())
+        if len(filenames) != len(set(filenames)):
+            raise ValueError("A signature filename cannot be assigned to more than one user.")
+        unknown_files = set(filenames) - set(files_by_filename)
+        if unknown_files:
+            raise ValueError(f"Mapping contains unknown signature files: {sorted(unknown_files)}")
     
     rows = []
     assigned_signatures = set()
@@ -118,11 +158,18 @@ def assign_signatures(execute: bool = False) -> Dict[str, object]:
         full_name = user.full_name or f"{user.first_name} {user.last_name or ''}".strip()
         normalized_name = normalize_name(full_name)
         
-        signature_file = signature_map.get(normalized_name)
+        if execute:
+            filename = explicit_mapping.get(user_id)
+            signature_file = files_by_filename.get(filename) if filename else None
+        else:
+            # Name matching is only a report suggestion and is suppressed on either-side ambiguity.
+            user_ids = users_by_name.get(normalized_name, [])
+            candidates = files_by_name.get(normalized_name, [])
+            signature_file = candidates[0] if len(user_ids) == 1 and len(candidates) == 1 else None
         
         if signature_file:
             summary["signatures_matched"] += 1
-            assigned_signatures.add(normalized_name)
+            assigned_signatures.add(signature_file.name)
             
             # Build relative path for storage
             signature_path = f"signatures/FIRMAS ZEDIL S.A./source/{signature_file.name}"
@@ -139,7 +186,7 @@ def assign_signatures(execute: bool = False) -> Dict[str, object]:
             # Execute assignment if requested
             if execute:
                 try:
-                    with engine.connect() as conn:
+                    with engine.begin() as conn:
                         # Check if signature already exists
                         existing = conn.execute(
                             text("""
@@ -163,7 +210,6 @@ def assign_signatures(execute: bool = False) -> Dict[str, object]:
                                     "path": signature_path,
                                 },
                             )
-                            conn.commit()
                             summary["signatures_assigned"] += 1
                             rows[-1]["action"] = "completed"
                         else:
@@ -184,7 +230,7 @@ def assign_signatures(execute: bool = False) -> Dict[str, object]:
             })
     
     # Count orphan signatures (firmas que no se asignaron a nadie)
-    orphan_signatures = [p.name for p in signature_files if normalize_name(p.stem) not in assigned_signatures]
+    orphan_signatures = [p.name for p in signature_files if p.name not in assigned_signatures]
     summary["orphan_signatures"] = len(orphan_signatures)
     summary["orphan_signature_files"] = orphan_signatures[:10]  # Show first 10
     
@@ -201,7 +247,12 @@ def main() -> None:
     parser.add_argument(
         "--execute",
         action="store_true",
-        help="Create user_signatures records",
+        help="Create user_signatures records using an explicitly reviewed mapping",
+    )
+    parser.add_argument(
+        "--mapping-file",
+        type=Path,
+        help="JSON object mapping exact user IDs to exact signature filenames",
     )
     parser.add_argument(
         "--json-out",
@@ -209,7 +260,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    result = assign_signatures(execute=args.execute)
+    result = assign_signatures(execute=args.execute, mapping_file=args.mapping_file)
     
     output_path = ROOT / args.json_out
     output_path.parent.mkdir(parents=True, exist_ok=True)

@@ -534,19 +534,30 @@ export async function render(container) {
       state.documents.forEach(doc => {
         const tr = document.createElement('tr');
         const d = new Date(doc.created_at).toLocaleString('es-AR');
-        
-        tr.innerHTML = `
-          <td class="small-muted">${d}</td>
-          <td><strong>${doc.period_label || 'Puntual'}</strong></td>
-          <td class="small-muted">${doc.file_name}</td>
-          <td>
-            <button class="btn btn-ghost btn-sm btn-doc-view" data-id="${doc.id}">Ver / Descargar</button>
-          </td>
-        `;
 
-        tr.querySelector('.btn-doc-view').onclick = () => {
-            window.open(`/api/documents/${doc.id}/download`, '_blank');
-        };
+        const dateCell = document.createElement('td');
+        dateCell.className = 'small-muted';
+        dateCell.textContent = d;
+
+        const periodCell = document.createElement('td');
+        const period = document.createElement('strong');
+        period.textContent = doc.period_label || 'Puntual';
+        periodCell.appendChild(period);
+
+        const fileNameCell = document.createElement('td');
+        fileNameCell.className = 'small-muted';
+        fileNameCell.textContent = doc.file_name || '';
+
+        const actionCell = document.createElement('td');
+        const viewButton = document.createElement('button');
+        viewButton.className = 'btn btn-ghost btn-sm btn-doc-view';
+        viewButton.textContent = 'Ver / Descargar';
+        viewButton.addEventListener('click', () => {
+          window.open(`/api/documents/${encodeURIComponent(doc.id)}/download`, '_blank');
+        });
+        actionCell.appendChild(viewButton);
+
+        tr.append(dateCell, periodCell, fileNameCell, actionCell);
 
         tbody.appendChild(tr);
       });

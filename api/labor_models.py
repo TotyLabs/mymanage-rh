@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import json
 import os
 import unicodedata
@@ -13,12 +15,18 @@ from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import config
-from payroll_core import audit, get_db, require_admin, safe_join_under_storage, utc_now
+from payroll_core import audit, compute_file_sha256, get_db, logger, require_admin, safe_join_under_storage, safe_transaction, utc_now
+from services.encryption_service import get_encryption_service
+from services.signature_file_service import (
+    encrypt_signed_pdf_result,
+    persist_signed_pdf_encryption_metadata,
+)
 from services.email_service import EmailService
 from services.labor_model_service import ROOT, catalog, get_model, pending_fields, render_instance, resolve_fields
 
@@ -63,15 +71,87 @@ def _serialize(row) -> dict:
     }
 
 
-def _get_document(db: Session, document_id: str, organization_id: str):
+def _get_document(db: Session, document_id: str, organization_id: str, for_update: bool = False):
+    lock_clause = "FOR UPDATE" if for_update else ""
     row = db.execute(text("""
         SELECT * FROM labor_model_documents
         WHERE id = :id AND organization_id = :org
-    """), {"id": document_id, "org": organization_id}).mappings().first()
+        """ + lock_clause
+    ), {"id": document_id, "org": organization_id}).mappings().first()
     if not row:
         raise HTTPException(404, "labor_document_not_found")
     _ensure_document_model_access(db, organization_id, row["template_code"])
     return row
+
+
+def _verified_labor_pdf(
+    row,
+    relative: str,
+    db: Optional[Session] = None,
+    organization_id: Optional[str] = None,
+    actor_id: Optional[str] = None,
+) -> tuple[Path, Optional[Path]]:
+    path = Path(safe_join_under_storage(relative))
+    if not path.is_file():
+        raise HTTPException(404, "labor_document_file_missing")
+
+    expected_hash = (
+        row["final_pdf_sha256"]
+        if relative == row["final_pdf_path"]
+        else row["rendered_pdf_sha256"]
+    )
+    if not expected_hash:
+        raise HTTPException(409, "labor_document_integrity_hash_missing")
+    temp_path = None
+    if db is not None and organization_id:
+        encryption_service = get_encryption_service()
+        metadata = encryption_service.get_metadata_for_path(db, path, organization_id)
+        if metadata:
+            expected_purpose = (
+                "labor_model_signed_pdf"
+                if relative == row["final_pdf_path"]
+                else "labor_model_rendered_pdf"
+            )
+            if metadata.get("purpose") != expected_purpose:
+                raise HTTPException(500, "labor_document_encryption_purpose_invalid")
+            try:
+                temp_path = encryption_service.decrypt_file_to_temp(
+                    db,
+                    path,
+                    organization_id=organization_id,
+                    actor_id=actor_id,
+                    actor_type="admin",
+                    purpose=expected_purpose,
+                    expected_plaintext_sha256=expected_hash,
+                    suffix=".pdf",
+                )
+                path = temp_path
+            except Exception as exc:
+                logger.exception("labor_document.decrypt_failed document_id=%s", row["id"])
+                raise HTTPException(500, "labor_document_decryption_failed") from exc
+        elif config.APP_ENCRYPTION_ENABLED:
+            logger.warning(
+                "labor_document.legacy_plaintext_access document_id=%s path=%s",
+                row["id"],
+                relative,
+            )
+    try:
+        actual_hash = compute_file_sha256(path)
+        if hmac.compare_digest(actual_hash, expected_hash):
+            return path, temp_path
+    except Exception:
+        if temp_path:
+            temp_path.unlink(missing_ok=True)
+        raise
+    if temp_path:
+        temp_path.unlink(missing_ok=True)
+    logger.error("labor_document.integrity_check_failed document_id=%s", row["id"])
+    raise HTTPException(500, "labor_document_integrity_check_failed")
+
+
+def _fields_digest(fields: dict) -> str:
+    serialized = json.dumps(fields, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
 def _restricted_company_names() -> set[str]:
@@ -208,58 +288,96 @@ async def update_labor_document(
     user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    row = _get_document(db, document_id, str(user["organization_id"]))
-    if row["status"] in ("FIRMADO", "ENVIADO"):
-        raise HTTPException(409, "labor_document_locked")
-    fields = dict(row["fields"] or {})
-    fields.update({key: str(value) if value is not None else "" for key, value in body.fields.items()})
-    db.execute(text("""
-        UPDATE labor_model_documents
-        SET fields = CAST(:fields AS jsonb), updated_at = :now
-        WHERE id = :id AND organization_id = :org
-    """), {"fields": json.dumps(fields), "now": utc_now(), "id": document_id, "org": user["organization_id"]})
-    db.commit()
+    with safe_transaction(db):
+        row = _get_document(db, document_id, str(user["organization_id"]), for_update=True)
+        if row["status"] in ("FIRMADO", "ENVIADO"):
+            raise HTTPException(409, "labor_document_locked")
+        previous_fields = dict(row["fields"] or {})
+        fields = dict(previous_fields)
+        fields.update({key: str(value) if value is not None else "" for key, value in body.fields.items()})
+        db.execute(text("""
+            UPDATE labor_model_documents
+            SET fields = CAST(:fields AS jsonb),
+                rendered_pdf_path = NULL,
+                rendered_pdf_sha256 = NULL,
+                final_pdf_path = NULL,
+                final_pdf_sha256 = NULL,
+                status = 'BORRADOR',
+                updated_at = :now
+            WHERE id = :id AND organization_id = :org
+        """), {"fields": json.dumps(fields), "now": utc_now(), "id": document_id, "org": user["organization_id"]})
+        audit(
+            db, user["organization_id"], "admin", user["id"],
+            "LABOR_MODEL_FIELDS_UPDATED", document_id,
+            {
+                "changed_fields": sorted(body.fields),
+                "before_sha256": _fields_digest(previous_fields),
+                "after_sha256": _fields_digest(fields),
+            },
+        )
     return _serialize(_get_document(db, document_id, str(user["organization_id"])))
 
 
 @router.delete("/documents/{document_id}")
 async def delete_labor_document(document_id: str, user=Depends(require_admin), db: Session = Depends(get_db)):
-    row = _get_document(db, document_id, str(user["organization_id"]))
-    if row["status"] == "ELIMINADO":
-        raise HTTPException(404, "labor_document_not_found")
-    db.execute(text("""
-        UPDATE labor_model_documents
-        SET status = 'ELIMINADO', updated_at = :now
-        WHERE id = :id AND organization_id = :org
-    """), {"now": utc_now(), "id": document_id, "org": user["organization_id"]})
-    db.commit()
+    with safe_transaction(db):
+        row = _get_document(db, document_id, str(user["organization_id"]), for_update=True)
+        if row["status"] == "ELIMINADO":
+            raise HTTPException(404, "labor_document_not_found")
+        db.execute(text("""
+            UPDATE labor_model_documents
+            SET status = 'ELIMINADO', updated_at = :now
+            WHERE id = :id AND organization_id = :org
+        """), {"now": utc_now(), "id": document_id, "org": user["organization_id"]})
+        audit(
+            db, user["organization_id"], "admin", user["id"],
+            "LABOR_MODEL_DELETED", document_id,
+            {"fields_sha256": _fields_digest(dict(row["fields"] or {}))},
+        )
     return {"status": "deleted", "document": _serialize(_get_document(db, document_id, str(user["organization_id"])))}
 
 
 @router.post("/documents/{document_id}/autofill")
 async def autofill_labor_document(document_id: str, user=Depends(require_admin), db: Session = Depends(get_db)):
-    row = _get_document(db, document_id, str(user["organization_id"]))
-    if not row["employee_id"]:
-        raise HTTPException(400, "employee_required_for_autofill")
-    if row["status"] in ("FIRMADO", "ENVIADO"):
-        raise HTTPException(409, "labor_document_locked")
-    fields = resolve_fields(db, str(user["organization_id"]), str(row["employee_id"]), str(row["template_code"]))
-    db.execute(text("""
-        UPDATE labor_model_documents
-        SET fields = CAST(:fields AS jsonb), updated_at = :now
-        WHERE id = :id AND organization_id = :org
-    """), {"fields": json.dumps(fields), "now": utc_now(), "id": document_id, "org": user["organization_id"]})
-    db.commit()
+    with safe_transaction(db):
+        row = _get_document(db, document_id, str(user["organization_id"]), for_update=True)
+        if not row["employee_id"]:
+            raise HTTPException(400, "employee_required_for_autofill")
+        if row["status"] in ("FIRMADO", "ENVIADO"):
+            raise HTTPException(409, "labor_document_locked")
+        previous_fields = dict(row["fields"] or {})
+        fields = resolve_fields(db, str(user["organization_id"]), str(row["employee_id"]), str(row["template_code"]))
+        db.execute(text("""
+            UPDATE labor_model_documents
+            SET fields = CAST(:fields AS jsonb),
+                rendered_pdf_path = NULL,
+                rendered_pdf_sha256 = NULL,
+                final_pdf_path = NULL,
+                final_pdf_sha256 = NULL,
+                status = 'BORRADOR',
+                updated_at = :now
+            WHERE id = :id AND organization_id = :org
+        """), {"fields": json.dumps(fields), "now": utc_now(), "id": document_id, "org": user["organization_id"]})
+        audit(
+            db, user["organization_id"], "admin", user["id"],
+            "LABOR_MODEL_AUTOFILLED", document_id,
+            {
+                "before_sha256": _fields_digest(previous_fields),
+                "after_sha256": _fields_digest(fields),
+            },
+        )
     return _serialize(_get_document(db, document_id, str(user["organization_id"])))
 
 
 @router.post("/documents/{document_id}/render")
 async def render_labor_document(document_id: str, user=Depends(require_admin), db: Session = Depends(get_db)):
-    row = _get_document(db, document_id, str(user["organization_id"]))
+    row = _get_document(db, document_id, str(user["organization_id"]), for_update=True)
     missing = pending_fields(row["fields"] or {}, row["template_code"])
     if missing:
         raise HTTPException(400, {"code": "required_fields_pending", "fields": missing})
-    result = render_instance(db, document_id, str(user["organization_id"]))
+    result = render_instance(
+        db, document_id, str(user["organization_id"]), str(user["id"])
+    )
     audit(db, user["organization_id"], "admin", user["id"], "LABOR_MODEL_RENDERED", document_id, {"sha256": result["sha256"]})
     return {"status": "rendered", "document": _serialize(_get_document(db, document_id, str(user["organization_id"]))) }
 
@@ -270,10 +388,16 @@ async def download_labor_document(document_id: str, user=Depends(require_admin),
     relative = row["final_pdf_path"] or row["rendered_pdf_path"]
     if not relative:
         raise HTTPException(404, "labor_document_not_rendered")
-    path = Path(safe_join_under_storage(relative))
-    if not path.exists():
-        raise HTTPException(404, "labor_document_file_missing")
-    return FileResponse(str(path), media_type="application/pdf", filename=f"{row['template_code']}_{document_id[:8]}.pdf", headers={"Cache-Control": "private, no-store"})
+    path, temp_path = _verified_labor_pdf(
+        row, relative, db, str(user["organization_id"]), str(user["id"])
+    )
+    return FileResponse(
+        str(path),
+        media_type="application/pdf",
+        filename=f"{row['template_code']}_{document_id[:8]}.pdf",
+        headers={"Cache-Control": "private, no-store"},
+        background=BackgroundTask(temp_path.unlink, missing_ok=True) if temp_path else None,
+    )
 
 
 @router.post("/documents/{document_id}/sign")
@@ -294,10 +418,6 @@ async def sign_labor_document(document_id: str, request: Request, user=Depends(r
     relative = row["rendered_pdf_path"]
     if not relative:
         raise HTTPException(400, "labor_document_must_be_rendered")
-    source_pdf = Path(safe_join_under_storage(relative))
-    if not source_pdf.is_file():
-        raise HTTPException(404, "labor_document_file_missing")
-
     signer = db.execute(text("""
         SELECT id, name, position, signature_image_path, signature_image_data
         FROM company_signers
@@ -338,16 +458,46 @@ async def sign_labor_document(document_id: str, request: Request, user=Depends(r
         "verification_id": f"LM-{document_id}",
     }
     loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(_pdf_executor, DigitalSignatureEngine.process_pdf, ctx, image_bytes)
+    source_pdf, source_temp = _verified_labor_pdf(
+        row, relative, db, str(user["organization_id"]), str(user["id"])
+    )
+    if source_temp:
+        ctx["_decrypted_pdf_path"] = str(source_pdf)
+    try:
+        result = await loop.run_in_executor(
+            _pdf_executor, DigitalSignatureEngine.process_pdf, ctx, image_bytes
+        )
+    finally:
+        if source_temp:
+            source_temp.unlink(missing_ok=True)
+
     final_relative = result["signed_pdf_relative"]
     signed_hash = result["new_pdf_sha256"]
-    db.execute(text("""
-        UPDATE labor_model_documents
-        SET final_pdf_path = :path, final_pdf_sha256 = :hash, status = 'FIRMADO',
-            signed_by_user_id = :user, signed_at = :now, updated_at = :now
-        WHERE id = :id AND organization_id = :org AND status = 'LISTO_PARA_FIRMAR'
-    """), {"path": final_relative, "hash": signed_hash, "user": user["id"], "now": utc_now(), "id": document_id, "org": user["organization_id"]})
-    db.commit()
+    encrypt_signed_pdf_result(
+        db,
+        result,
+        organization_id=str(user["organization_id"]),
+        actor_id=str(user["id"]),
+        actor_type="admin",
+        signed_pdf_purpose="labor_model_signed_pdf",
+    )
+    try:
+        with safe_transaction(db):
+            db.execute(text("""
+                UPDATE labor_model_documents
+                SET final_pdf_path = :path, final_pdf_sha256 = :hash, status = 'FIRMADO',
+                    signed_by_user_id = :user, signed_at = :now, updated_at = :now
+                WHERE id = :id AND organization_id = :org AND status = 'LISTO_PARA_FIRMAR'
+            """), {"path": final_relative, "hash": signed_hash, "user": user["id"], "now": utc_now(), "id": document_id, "org": user["organization_id"]})
+            persist_signed_pdf_encryption_metadata(
+                db, result, actor_id=str(user["id"]), actor_type="admin"
+            )
+    except Exception:
+        for path_key in ("signed_pdf_path", "sig_image_path"):
+            artifact_path = result.get(path_key)
+            if artifact_path:
+                Path(artifact_path).unlink(missing_ok=True)
+        raise
     audit(db, user["organization_id"], "admin", user["id"], "LABOR_MODEL_SIGNED", document_id, {"signer_id": str(signer["id"]), "pdf_sha256": signed_hash})
     return {"status": "signed", "document": _serialize(_get_document(db, document_id, str(user["organization_id"]))) }
 
@@ -375,28 +525,32 @@ async def email_labor_document(document_id: str, body: EmailLaborDocumentRequest
     else:
         recipient = str(body.recipient_email)
 
-    pdf_path = Path(safe_join_under_storage(relative))
-    if not pdf_path.is_file():
-        raise HTTPException(404, "labor_document_file_missing")
+    pdf_path, temp_path = _verified_labor_pdf(
+        row, relative, db, str(user["organization_id"]), str(user["id"])
+    )
 
     try:
-        await EmailService().send_html(
-            to=recipient,
-            subject=row["title"] or "Documento laboral",
-            body_html="<p>Se adjunta el documento laboral generado por MyManageRH.</p>",
-            attachments=[{
-                "filename": f"{row['template_code']}_{document_id[:8]}.pdf",
-                "content": pdf_path.read_bytes(),
-                "subtype": "pdf",
-            }],
-        )
-    except Exception as exc:
-        db.execute(text("""
-            INSERT INTO labor_model_email_events (labor_document_id, organization_id, recipient_email, status, error)
-            VALUES (:doc, :org, :email, 'failed', :error)
-        """), {"doc": document_id, "org": user["organization_id"], "email": recipient, "error": str(exc)[:1000]})
-        db.commit()
-        raise HTTPException(502, "labor_document_email_failed") from exc
+        try:
+            await EmailService().send_html(
+                to=recipient,
+                subject=row["title"] or "Documento laboral",
+                body_html="<p>Se adjunta el documento laboral generado por MyManageRH.</p>",
+                attachments=[{
+                    "filename": f"{row['template_code']}_{document_id[:8]}.pdf",
+                    "content": pdf_path.read_bytes(),
+                    "subtype": "pdf",
+                }],
+            )
+        except Exception as exc:
+            db.execute(text("""
+                INSERT INTO labor_model_email_events (labor_document_id, organization_id, recipient_email, status, error)
+                VALUES (:doc, :org, :email, 'failed', :error)
+            """), {"doc": document_id, "org": user["organization_id"], "email": recipient, "error": str(exc)[:1000]})
+            db.commit()
+            raise HTTPException(502, "labor_document_email_failed") from exc
+    finally:
+        if temp_path:
+            temp_path.unlink(missing_ok=True)
 
     db.execute(text("""
         INSERT INTO labor_model_email_events (labor_document_id, organization_id, recipient_email, status)

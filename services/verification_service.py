@@ -65,6 +65,44 @@ class VerificationService:
         return hashlib.sha256((destination or "").strip().lower().encode()).hexdigest()
 
     @staticmethod
+    def token_storage_value(signature_token: Optional[str]) -> Optional[str]:
+        if signature_token is None:
+            return None
+        return "sha256:" + hashlib.sha256(signature_token.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def lock_challenge(
+        db: Session,
+        context: str,
+        receipt_id: Optional[str],
+        stored_signature_token: Optional[str],
+        user_id: Optional[str],
+    ) -> None:
+        scope = stored_signature_token or user_id or ""
+        lock_key = f"{context}:{receipt_id or ''}:{scope}"
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+            {"lock_key": lock_key},
+        )
+
+    @staticmethod
+    def _resolve_user(db: Session, email: str, user_id: Optional[str] = None):
+        clean_email = (email or "").strip().lower()
+        if user_id:
+            rows = db.execute(text("""
+                SELECT id FROM users
+                WHERE id = :user_id AND LOWER(TRIM(email)) = :email AND is_deleted = false
+            """), {"user_id": user_id, "email": clean_email}).fetchall()
+        else:
+            rows = db.execute(text("""
+                SELECT id FROM users
+                WHERE LOWER(TRIM(email)) = :email AND is_deleted = false
+            """), {"email": clean_email}).fetchall()
+        if len(rows) == 1:
+            return rows[0], "ok"
+        return None, "user_not_found" if not rows else "ambiguous_user"
+
+    @staticmethod
     def check_rate_limit(db: Session, email: str, ip_address: str) -> Tuple[bool, str]:
         """
         Enforces rate limits:
@@ -75,11 +113,14 @@ class VerificationService:
         
         # Email limit
         ten_mins_ago = now - timedelta(minutes=config.OTP_EXPIRATION_MINUTES)
+        normalized_email = (email or "").strip().lower()
         email_count = db.execute(text("""
             SELECT COUNT(*) FROM verification_codes 
-            WHERE user_id IN (SELECT id FROM users WHERE email = :email)
+            WHERE user_id IN (
+                SELECT id FROM users WHERE LOWER(TRIM(email)) = :email
+            )
               AND created_at > :since
-        """), {"email": email, "since": ten_mins_ago}).scalar()
+        """), {"email": normalized_email, "since": ten_mins_ago}).scalar()
         
         if email_count >= 3:
             return False, "rate_limit_email_reached"
@@ -120,11 +161,34 @@ class VerificationService:
         if context not in VerificationService.ALLOWED_CONTEXTS:
             return None, "invalid_context"
 
-        # 2. Find User (Harden)
-        clean_email = email.strip().lower()
-        user = db.execute(text("SELECT id FROM users WHERE email ILIKE :email"), {"email": clean_email}).fetchone()
+        # 2. Resolve exactly one account; never bind an OTP to an arbitrary duplicate.
+        user, user_status = VerificationService._resolve_user(db, email)
         if not user:
-            return None, "user_not_found"
+            return None, user_status
+
+        stored_signature_token = VerificationService.token_storage_value(signature_token)
+        VerificationService.lock_challenge(
+            db, context, receipt_id, stored_signature_token, str(user.id)
+        )
+        attempt_window_start = utc_now() - timedelta(minutes=config.OTP_EXPIRATION_MINUTES)
+        prior_attempts = db.execute(text("""
+            SELECT COALESCE(MAX(attempts), 0)
+            FROM verification_codes
+            WHERE user_id = :uid
+              AND context = :context
+              AND receipt_id IS NOT DISTINCT FROM :rid
+              AND signature_token IS NOT DISTINCT FROM :signature_token
+              AND verified = false
+              AND created_at > :window_start
+        """), {
+            "uid": user.id,
+            "context": context,
+            "rid": receipt_id,
+            "signature_token": stored_signature_token,
+            "window_start": attempt_window_start,
+        }).scalar_one()
+        if prior_attempts >= config.OTP_MAX_ATTEMPTS:
+            return None, "max_attempts_reached"
 
         # 3. Invalidate previous codes for this user/receipt
         # GAP-008: Added a 30s grace period + NULL-safe rid check.
@@ -144,7 +208,7 @@ class VerificationService:
             "uid": user.id,
             "context": context,
             "rid": receipt_id,
-            "signature_token": signature_token,
+            "signature_token": stored_signature_token,
             "grace": grace_period_limit,
         })
 
@@ -164,12 +228,12 @@ class VerificationService:
         db.execute(text("""
             INSERT INTO verification_codes (
                 user_id, receipt_id, signature_token, code_hash, context, context_hash, 
-                expires_at, ip_address, channel, destination_hash
-            ) VALUES (:uid, :rid, :st, :ch, :ctx_raw, :ctx_hash, :exp, :ip, :chan, :dh)
+                expires_at, ip_address, channel, destination_hash, attempts
+            ) VALUES (:uid, :rid, :st, :ch, :ctx_raw, :ctx_hash, :exp, :ip, :chan, :dh, :attempts)
         """), {
-            "uid": user.id, "rid": receipt_id, "st": signature_token,
+            "uid": user.id, "rid": receipt_id, "st": stored_signature_token,
             "ch": code_hash, "ctx_raw": context, "ctx_hash": context_hash, "exp": expires_at, "ip": ip_address,
-            "chan": channel, "dh": destination_hash
+            "chan": channel, "dh": destination_hash, "attempts": prior_attempts
         })
 
         logger.info(f"verification.otp_created: user={user.id} channel={channel} receipt={receipt_id}")
@@ -183,6 +247,7 @@ class VerificationService:
         receipt_id: Optional[str] = None, 
         signature_token: Optional[str] = None,
         context: str = "signature",
+        user_id: Optional[str] = None,
     ) -> Tuple[bool, str]:
         """Verify and consume a one-time code for exactly one operation and resource."""
         if context not in VerificationService.ALLOWED_CONTEXTS:
@@ -191,10 +256,14 @@ class VerificationService:
         # 1. Find User (Case-insensitive + stripped)
         clean_email = email.strip().lower()
         clean_code = (code or "").strip()
-        user = db.execute(text("SELECT id FROM users WHERE email ILIKE :email"), {"email": clean_email}).fetchone()
+        stored_signature_token = VerificationService.token_storage_value(signature_token)
+        user, user_status = VerificationService._resolve_user(db, clean_email, user_id)
         if not user:
-            logger.warning(f"verification.user_not_found: email={clean_email}")
-            return False, "user_not_found"
+            logger.warning("verification.user_resolution_failed: status=%s", user_status)
+            return False, user_status
+        VerificationService.lock_challenge(
+            db, context, receipt_id, stored_signature_token, str(user.id)
+        )
 
         # 2. Find only active codes for the requested operation and resource.
         rows = db.execute(text("""
@@ -213,7 +282,7 @@ class VerificationService:
             "uid": user.id,
             "context": context,
             "rid": receipt_id,
-            "signature_token": signature_token,
+            "signature_token": stored_signature_token,
             "now": utc_now(),
             "max_attempts": config.OTP_MAX_ATTEMPTS,
         }).fetchall()
@@ -256,7 +325,7 @@ class VerificationService:
                     "uid": user.id,
                     "context": context,
                     "rid": receipt_id,
-                    "signature_token": signature_token,
+                    "signature_token": stored_signature_token,
                     "now": utc_now(),
                     "max_attempts": config.OTP_MAX_ATTEMPTS,
                 }).fetchall()

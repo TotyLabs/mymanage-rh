@@ -49,6 +49,7 @@ def encrypt_signed_pdf_result(
     organization_id: str,
     actor_id: Optional[str],
     actor_type: str,
+    signed_pdf_purpose: str = "signed_receipt_pdf",
 ) -> None:
     if not config.APP_ENCRYPTION_ENABLED:
         return
@@ -57,7 +58,7 @@ def encrypt_signed_pdf_result(
     signed_path = Path(pdf_result["signed_pdf_path"])
     metadata_items = []
     current_file_id = str(uuid.uuid4())
-    current_purpose = "signed_receipt_pdf"
+    current_purpose = signed_pdf_purpose
     try:
         metadata_items.append(
             service.encrypt_file_in_place(

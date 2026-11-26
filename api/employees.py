@@ -246,15 +246,92 @@ def calculate_seniority(hire_date) -> str:
     return ", ".join(parts)
 
 
-def _has_signed_receipts(db: Session, employee_id: str) -> int:
-    """Returns count of signed receipts with legal evidence for this employee."""
+def _has_signed_receipts(db: Session, employee_id: str, organization_id: str) -> int:
+    """Count receipts that are signed or have legal evidence for this tenant employee."""
     row = db.execute(text("""
-        SELECT COUNT(*) AS cnt
-        FROM payroll_receipts pr
-        JOIN signature_evidence se ON se.receipt_id = pr.id
-        WHERE pr.employee_id = :eid
-    """), {"eid": employee_id}).fetchone()
+        SELECT
+            (
+                SELECT COUNT(*)
+                FROM payroll_receipts pr
+                WHERE pr.employee_id = :eid
+                  AND pr.organization_id = :org
+                  AND (
+                      pr.status::text = 'signed'
+                      OR pr.signed_at IS NOT NULL
+                      OR pr.employee_signed_at IS NOT NULL
+                      OR pr.employer_signed_at IS NOT NULL
+                      OR EXISTS (
+                          SELECT 1 FROM signature_evidence se
+                          WHERE se.receipt_id = pr.id
+                      )
+                  )
+            ) + (
+                SELECT COUNT(*)
+                FROM receipts r
+                JOIN users u ON u.id = r.user_id
+                WHERE u.employee_id = :eid
+                  AND r.company_id = :org
+                  AND (
+                      r.status = 'signed'
+                      OR r.signed_at IS NOT NULL
+                      OR r.employee_signed_at IS NOT NULL
+                      OR r.employer_signed_at IS NOT NULL
+                      OR EXISTS (
+                          SELECT 1 FROM signature_evidence se
+                          WHERE se.enterprise_receipt_id = r.id
+                      )
+                  )
+            ) AS cnt
+    """), {"eid": employee_id, "org": organization_id}).fetchone()
     return row.cnt if row else 0
+
+
+def _partition_bulk_employee_ids(
+    db: Session,
+    organization_id: str,
+    raw_ids,
+    *,
+    include_deleted: bool = False,
+) -> tuple[list[str], list[dict]]:
+    from uuid import UUID
+
+    if not isinstance(raw_ids, list):
+        raise HTTPException(400, "employee_ids_must_be_a_list")
+    try:
+        employee_ids = list(dict.fromkeys(str(UUID(str(value))) for value in raw_ids))
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise HTTPException(400, "invalid_employee_id") from exc
+
+    if not employee_ids:
+        return [], []
+
+    rows = db.execute(text("""
+        SELECT id
+        FROM employees
+        WHERE organization_id = :org
+          AND id = ANY(CAST(:ids AS UUID[]))
+          AND (:include_deleted OR is_deleted = false)
+        FOR UPDATE
+    """), {
+        "org": organization_id,
+        "ids": employee_ids,
+        "include_deleted": include_deleted,
+    }).fetchall()
+    scoped_ids = [str(row.id) for row in rows]
+    scoped_set = set(scoped_ids)
+    blocked = [
+        {"id": employee_id, "reason": "not_found_or_out_of_scope"}
+        for employee_id in employee_ids
+        if employee_id not in scoped_set
+    ]
+    safe_ids = []
+    for employee_id in scoped_ids:
+        signed_count = _has_signed_receipts(db, employee_id, organization_id)
+        if signed_count:
+            blocked.append({"id": employee_id, "reason": f"has_{signed_count}_signed_receipts"})
+        else:
+            safe_ids.append(employee_id)
+    return safe_ids, blocked
 
 
 # =====================================================
@@ -879,7 +956,7 @@ async def update_employee(
 
             # GAP-009: Bloquear cambio de DNI si hay recibos firmados
             if new_dni and new_dni != old_dni:
-                signed_count = _has_signed_receipts(db, employee_id)
+                signed_count = _has_signed_receipts(db, employee_id, org_id)
                 if signed_count > 0:
                     raise HTTPException(409, f"cannot_change_dni_employee_has_{signed_count}_signed_receipts")
 
@@ -961,6 +1038,15 @@ async def update_employee(
                         END)::receipt_status
                     WHERE organization_id = :org
                       AND employee_id IS NULL
+                      AND is_deleted = false
+                      AND status::text = 'pending_match'
+                      AND signed_at IS NULL
+                      AND employee_signed_at IS NULL
+                      AND employer_signed_at IS NULL
+                      AND NOT EXISTS (
+                          SELECT 1 FROM signature_evidence se
+                          WHERE se.receipt_id = payroll_receipts.id
+                      )
                       AND (extracted_fields->>'dni' = :new_dni OR extracted_fields->>'document' = :new_dni)
                     RETURNING id
                 """), {
@@ -1086,6 +1172,10 @@ async def upload_dni_image(
     filename = f"{employee_id}_dni_{side}_{random_suffix}{file_ext}"
     file_path = os.path.join(DNI_STORAGE_PATH, filename)
 
+    content = await file.read(config.MAX_FILE_SIZE + 1)
+    if len(content) > config.MAX_FILE_SIZE:
+        raise HTTPException(413, "file_too_large")
+
     # 4. Save file & cleanup old one (Atomic & Consistent)
     try:
         # Get old path for cleanup
@@ -1101,7 +1191,7 @@ async def upload_dni_image(
 
         with file_transaction(file_path):
             with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp:
-                shutil.copyfileobj(file.file, tmp)
+                tmp.write(content)
                 tmp_name = tmp.name
                 
             try:
@@ -1341,24 +1431,16 @@ async def bulk_delete_employees(
     Payload: {"ids": ["uuid1", "uuid2", ...]}
     """
     org_id = user["organization_id"]
-    ids = payload.get("ids", [])
-    if not ids:
+    raw_ids = payload.get("ids", [])
+    if not raw_ids:
         return {"status": "ok", "deleted_count": 0, "blocked": []}
 
     try:
-        blocked = []
-        safe_ids = []
-
-        for emp_id in ids:
-            signed_count = _has_signed_receipts(db, emp_id)
-            if signed_count > 0:
-                blocked.append({"id": emp_id, "reason": f"has_{signed_count}_signed_receipts"})
-            else:
-                safe_ids.append(emp_id)
-
         deleted_count = 0
-        if safe_ids:
-            with safe_transaction(db):
+        blocked = []
+        with safe_transaction(db):
+            safe_ids, blocked = _partition_bulk_employee_ids(db, org_id, raw_ids)
+            if safe_ids:
                 # Manual cleanup of NO ACTION dependencies
                 conn = db.connection()
                 conn.execute(text("DELETE FROM employee_laboral WHERE employee_id = ANY(CAST(:ids AS UUID[]))"), {"ids": safe_ids})
@@ -1381,13 +1463,22 @@ async def bulk_delete_employees(
                     UPDATE payroll_receipts 
                     SET status = 'pending_match'::receipt_status, employee_id = NULL
                     WHERE employee_id = ANY(CAST(:ids AS UUID[])) AND organization_id = :org
+                      AND status::text != 'signed'
+                      AND signed_at IS NULL
+                      AND employee_signed_at IS NULL
+                      AND employer_signed_at IS NULL
+                      AND NOT EXISTS (
+                          SELECT 1 FROM signature_evidence se
+                          WHERE se.receipt_id = payroll_receipts.id
+                      )
                 """), {"ids": safe_ids, "org": org_id})
                 
                 db.execute(text("""
                     UPDATE receipts 
                     SET user_id = NULL 
-                    WHERE user_id IN (SELECT id FROM users WHERE employee_id = ANY(CAST(:ids AS UUID[])))
-                """), {"ids": safe_ids})
+                    WHERE company_id = :org
+                      AND user_id IN (SELECT id FROM users WHERE employee_id = ANY(CAST(:ids AS UUID[])))
+                """), {"ids": safe_ids, "org": org_id})
                 deleted_count = result.rowcount
                 audit(db, org_id, "admin", user["id"], "BULK_DELETE_EMPLOYEES", None,
                       {"deleted": deleted_count, "blocked": len(blocked)})
@@ -1397,6 +1488,8 @@ async def bulk_delete_employees(
             "deleted_count": deleted_count,
             "blocked": blocked,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.exception("employees.bulk_delete_error")
         raise HTTPException(500, "error_en_eliminacion_masiva")
@@ -1455,27 +1548,49 @@ async def bulk_hard_delete_employees(
 
     try:
         with safe_transaction(db):
+            safe_ids, blocked = _partition_bulk_employee_ids(
+                db, org_id, employee_ids, include_deleted=True
+            )
+            if blocked:
+                raise HTTPException(409, {
+                    "code": "employees_not_eligible_for_hard_delete",
+                    "employees": blocked,
+                })
+            if not safe_ids:
+                return {"status": "ok", "deleted": 0}
+
             # 1. Clean up dependencies for all selected employees
-            db.execute(text("DELETE FROM employee_extra_data WHERE employee_id = ANY(CAST(:ids AS uuid[]))"), {"ids": employee_ids})
-            db.execute(text("DELETE FROM email_events WHERE employee_id = ANY(CAST(:ids AS uuid[]))"), {"ids": employee_ids})
-            db.execute(text("DELETE FROM signature_requests WHERE employee_id = ANY(CAST(:ids AS uuid[]))"), {"ids": employee_ids})
+            db.execute(text("DELETE FROM employee_extra_data WHERE employee_id = ANY(CAST(:ids AS uuid[]))"), {"ids": safe_ids})
+            db.execute(text("DELETE FROM email_events WHERE employee_id = ANY(CAST(:ids AS uuid[]))"), {"ids": safe_ids})
+            db.execute(text("DELETE FROM signature_requests WHERE employee_id = ANY(CAST(:ids AS uuid[]))"), {"ids": safe_ids})
             
             db.execute(text("""
                 UPDATE payroll_receipts 
                 SET employee_id = NULL, status = 'pending_match'::receipt_status 
                 WHERE employee_id = ANY(CAST(:ids AS uuid[]))
-            """), {"ids": employee_ids})
+                  AND organization_id = :org
+                  AND status::text != 'signed'
+                  AND signed_at IS NULL
+                  AND employee_signed_at IS NULL
+                  AND employer_signed_at IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM signature_evidence se
+                      WHERE se.receipt_id = payroll_receipts.id
+                  )
+            """), {"ids": safe_ids, "org": org_id})
 
             # 2. Delete the employees
             result = db.execute(
                 text("DELETE FROM employees WHERE id = ANY(CAST(:ids AS uuid[])) AND organization_id = :org RETURNING id"),
-                {"ids": employee_ids, "org": org_id}
+                {"ids": safe_ids, "org": org_id}
             ).fetchall()
 
             deleted_ids = [str(r.id) for r in result]
             audit(db, org_id, "admin", user["id"], "BULK_HARD_DELETE_EMPLOYEES", None, {"count": len(deleted_ids)})
 
         return {"status": "ok", "deleted": len(deleted_ids)}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.exception("employees.bulk_hard_delete_error")
         raise HTTPException(500, "error_al_eliminar_definitivamente")

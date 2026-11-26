@@ -8,11 +8,10 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 engine = create_engine(DATABASE_URL)
 
-token = "4cfe3069452b2ccf3bf4cd7880a39b7e57623f9b0eb6764c34c37c07b54d9d01"
+token = os.getenv("DEBUG_SIGNATURE_TOKEN")
+if not token:
+    raise SystemExit("Set DEBUG_SIGNATURE_TOKEN to inspect a specific signature request.")
 token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-
-print(f"Token: {token}")
-print(f"Token Hash: {token_hash}")
 
 with engine.connect() as conn:
     # Check signature_request

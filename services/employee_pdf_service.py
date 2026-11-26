@@ -140,9 +140,9 @@ class EmployeePDFService:
             row_cells = []
             for label, value in chunk:
                 cell_content = [
-                    Paragraph(f"<b>{label}:</b>", self.styles['GridLabel']),
+                    Paragraph(f"<b>{escape(str(label))}:</b>", self.styles['GridLabel']),
                     Spacer(1, 2),
-                    Paragraph(str(value) if value is not None and str(value).strip() != "" else "—", self.styles['GridValue'])
+                    Paragraph(escape(str(value)) if value is not None and str(value).strip() != "" else "—", self.styles['GridValue'])
                 ]
                 row_cells.append(cell_content)
             if len(row_cells) < 2:

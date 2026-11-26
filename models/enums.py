@@ -34,6 +34,7 @@ class UserStatus(str, Enum):
     active = "active"
     full = "full"
     lightweight = "lightweight"
+    otp_session = "otp_session"
 
 
 class EmployeeStatus(str, Enum):

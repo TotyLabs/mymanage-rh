@@ -12,6 +12,7 @@ import os
 import secrets
 import json
 import base64
+import hmac
 import shutil
 import uuid
 from typing import Dict, Any, List, Optional
@@ -29,7 +30,7 @@ from payroll_core import (
     create_signature_request, get_existing_signature_request,
     utc_now, validate_organization_access,
     audit, safe_join_under_storage, hash_token, compute_file_sha256,
-    validate_token_format, ALLOWED_STORAGE_DIR, resolve_storage_path
+    validate_token_format, ALLOWED_STORAGE_DIR, resolve_storage_path, safe_remove_file
 )
 from payroll_utils import get_real_ip
 from modules.signature import get_signature_engine
@@ -151,6 +152,12 @@ def _maybe_decrypted_file_response(
         logger.error("receipt_pdf_invalid_or_encryption_metadata_missing")
         raise HTTPException(500, "pdf_unavailable")
 
+    if expected_plaintext_sha256:
+        actual_sha256 = compute_file_sha256(path)
+        if not hmac.compare_digest(actual_sha256, expected_plaintext_sha256):
+            logger.error("receipt_pdf_integrity_check_failed")
+            raise HTTPException(500, "pdf_integrity_check_failed")
+
     return FileResponse(
         str(path),
         media_type=media_type,
@@ -243,6 +250,12 @@ def _encrypt_uploaded_file_or_503(
         except Exception:
             logger.exception("encryption.upload_plaintext_cleanup_failed_after_kms_error")
         raise HTTPException(503, "kms_unavailable_encryption_failed") from exc
+    except EncryptionError as exc:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            logger.exception("encryption.upload_cleanup_failed_after_encryption_error")
+        raise HTTPException(503, "file_encryption_failed_no_plaintext_persisted") from exc
 
 
 # =====================================================
@@ -332,7 +345,7 @@ async def get_receipts_summary(
 @router.get("/pending")
 async def list_pending_receipts(
     include_signed: bool = False,
-    user=Depends(require_auth),
+    user=Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     """
@@ -588,7 +601,10 @@ async def get_my_receipt_history(
     if user_email:
         # Phase 1: Try direct employee link if present
         if employee_id:
-            dni_row = db.execute(text("SELECT dni FROM employees WHERE id = :eid"), {"eid": employee_id}).fetchone()
+            dni_row = db.execute(
+                text("SELECT dni FROM employees WHERE id = :eid AND organization_id = :org AND is_deleted = false"),
+                {"eid": employee_id, "org": org_id},
+            ).fetchone()
             if dni_row:
                 user_dni = dni_row.dni
         
@@ -718,7 +734,8 @@ async def simple_sign_receipt(
         
         receipt = db.query(Receipt).filter(
             Receipt.id == receipt_id,
-            Receipt.user_id == user_id
+            Receipt.user_id == user_id,
+            Receipt.is_deleted.is_(False),
         ).with_for_update().first()
         
         source = "enterprise"
@@ -735,7 +752,8 @@ async def simple_sign_receipt(
             # 2. Query legacy table (locked by org)
             receipt = db.query(PayrollReceipt).filter(
                 PayrollReceipt.id == receipt_id,
-                PayrollReceipt.organization_id == user["organization_id"]
+                PayrollReceipt.organization_id == user["organization_id"],
+                PayrollReceipt.is_deleted.is_(False),
             ).with_for_update().first()
             if receipt:
                 # Validate ownership: by employee_id link OR metadata (DNI/Email)
@@ -989,9 +1007,10 @@ async def delete_receipt(
         # 1. Fetch receipt and lock â€” org boundary enforced at DB level (GAP-016 pattern)
         row = db.execute(
             text("""
-                SELECT id, organization_id, receipt_pdf_path, status
+                SELECT id, organization_id, receipt_pdf_path, status,
+                       signed_at, employee_signed_at, employer_signed_at
                 FROM payroll_receipts
-                WHERE id = :id AND organization_id = :org
+                WHERE id = :id AND organization_id = :org AND is_deleted = false
                 FOR UPDATE
             """),
             {"id": receipt_id, "org": org_id},
@@ -1000,22 +1019,29 @@ async def delete_receipt(
         if not row:
             raise HTTPException(404, "receipt_not_found")
 
+        has_signature_evidence = db.execute(text("""
+            SELECT EXISTS (
+                SELECT 1 FROM signature_evidence
+                WHERE receipt_id = :id
+            )
+        """), {"id": receipt_id}).scalar()
+        if (
+            has_signature_evidence
+            or row.status == "signed"
+            or row.signed_at is not None
+            or row.employee_signed_at is not None
+            or row.employer_signed_at is not None
+        ):
+            raise HTTPException(409, "cannot_delete_signed_receipt_with_legal_evidence")
+
         # 2. Delete from DB (CASCADE handles signature_requests)
-        # SignatureEvidence has RESTRICT, so signed receipts with evidence will fail deletion.
-        try:
-            db.execute(
-                text("UPDATE payroll_receipts SET is_deleted = true WHERE id = :id AND organization_id = :org"),
-                {"id": receipt_id, "org": org_id}
-            )
-        except Exception as e:
-            logger.error(
-                "receipts.delete_failed",
-                extra={"receipt_id": receipt_id, "error": str(e)}
-            )
-            raise HTTPException(
-                400,
-                "cannot_delete_signed_receipt_with_legal_evidence"
-            )
+        db.execute(
+            text("""
+                UPDATE payroll_receipts SET is_deleted = true
+                WHERE id = :id AND organization_id = :org AND is_deleted = false
+            """),
+            {"id": receipt_id, "org": org_id}
+        )
 
         # 3. Audit
         audit(
@@ -1025,34 +1051,23 @@ async def delete_receipt(
             user["id"],
             "DELETE_RECEIPT",
             receipt_id,
-            {"path": row.receipt_pdf_path}
+            {"file_present": bool(row.receipt_pdf_path)}
         )
 
     # 4. Cleanup file outside transaction
-    try:
-        if row.receipt_pdf_path:
-            # DM-03: Limpiar directorio de recibos si existe
-            receipt_path = Path(row.receipt_pdf_path)
-            if receipt_path.exists():
-                try:
-                    os.remove(receipt_path)
-                except Exception:
-                    pass
+    if row.receipt_pdf_path:
+        receipt_path = Path(safe_join_under_storage(row.receipt_pdf_path))
+        if receipt_path.exists() and not safe_remove_file(receipt_path):
+            logger.error("receipts.file_cleanup_failed receipt_id=%s", receipt_id)
+            raise HTTPException(500, "receipt_file_cleanup_failed")
 
-            # DM-03: Limpiar directorio de firmas si existe
-            sig_dir = Path(ALLOWED_STORAGE_DIR) / "signatures" / org_id / receipt_id
-            if sig_dir.exists() and sig_dir.is_dir():
-                try:
-                    shutil.rmtree(sig_dir)
-                except Exception:
-                    pass
-
-            logger.info(f"Deleted physical file: {row.receipt_pdf_path}")
-    except Exception as e:
-        logger.warning(
-            "receipts.file_cleanup_failed",
-            extra={"path": row.receipt_pdf_path, "error": str(e)}
-        )
+    sig_dir = Path(ALLOWED_STORAGE_DIR) / "signatures" / str(org_id) / receipt_id
+    if sig_dir.exists():
+        try:
+            shutil.rmtree(sig_dir)
+        except OSError as exc:
+            logger.exception("receipts.signature_cleanup_failed receipt_id=%s", receipt_id)
+            raise HTTPException(500, "receipt_signature_cleanup_failed") from exc
 
     return {"status": "deleted"}
 
@@ -1072,63 +1087,84 @@ async def bulk_delete_receipts(
     if not ids:
         return {"status": "ok", "deleted_count": 0, "blocked": []}
 
-    # 1. Fetch status and paths for all requested IDs within this org
-    rows = db.execute(
-        text("""
-            SELECT id, receipt_pdf_path, status, employer_signed_at
-            FROM payroll_receipts
-            WHERE organization_id = :org AND id = ANY(CAST(:ids AS UUID[]))
-        """),
-        {"org": org_id, "ids": ids}
-    ).fetchall()
-
-    # 2. Classify: check for SignatureEvidence (RESTRICT FK protects these)
     blocked = []
     safe_ids = []
-    safe_paths = []
-
-    for r in rows:
-        has_evidence = db.execute(
-            text("""
-                SELECT 1 FROM signature_evidence
-                WHERE receipt_id = :rid
-                LIMIT 1
-            """),
-            {"rid": str(r.id)}
-        ).fetchone()
-
-        if has_evidence:
-            blocked.append({
-                "id": str(r.id),
-                "reason": "signed_receipt_with_legal_evidence"
-            })
-        elif getattr(r, "employer_signed_at", None) is not None:
-            blocked.append({
-                "id": str(r.id),
-                "reason": "has_employer_signature"
-            })
-        else:
-            safe_ids.append(str(r.id))
-            if r.receipt_pdf_path:
-                safe_paths.append(r.receipt_pdf_path)
+    safe_paths_by_id = {}
 
     deleted_count = 0
-    if safe_ids:
-        with safe_transaction(db):
+    with safe_transaction(db):
+        rows = db.execute(
+            text("""
+                SELECT id, receipt_pdf_path, status, signed_at,
+                       employee_signed_at, employer_signed_at, processing_signature,
+                       EXISTS (
+                           SELECT 1 FROM signature_evidence se WHERE se.receipt_id = pr.id
+                       ) AS has_evidence
+                FROM payroll_receipts pr
+                WHERE organization_id = :org
+                  AND id = ANY(CAST(:ids AS UUID[]))
+                  AND is_deleted = false
+                FOR UPDATE
+            """),
+            {"org": org_id, "ids": ids}
+        ).fetchall()
+
+        for r in rows:
+            receipt_id = str(r.id)
+            if r.has_evidence or r.status == "signed" or r.signed_at is not None:
+                reason = "signed_receipt_with_legal_evidence"
+            elif r.employee_signed_at is not None:
+                reason = "has_employee_signature"
+            elif r.employer_signed_at is not None:
+                reason = "has_employer_signature"
+            elif r.processing_signature:
+                reason = "signature_in_progress"
+            else:
+                reason = None
+
+            if reason:
+                blocked.append({"id": receipt_id, "reason": reason})
+            else:
+                safe_ids.append(receipt_id)
+                if r.receipt_pdf_path:
+                    safe_paths_by_id[receipt_id] = r.receipt_pdf_path
+
+        if safe_ids:
             result = db.execute(
-                text("UPDATE payroll_receipts SET is_deleted = true WHERE id = ANY(CAST(:ids AS UUID[]))"),
-                {"ids": safe_ids}
-            )
-            deleted_count = result.rowcount
+                text("""
+                    UPDATE payroll_receipts
+                    SET is_deleted = true
+                    WHERE id = ANY(CAST(:ids AS UUID[]))
+                      AND organization_id = :org AND is_deleted = false
+                      AND status <> 'signed'
+                      AND signed_at IS NULL
+                      AND employee_signed_at IS NULL
+                      AND employer_signed_at IS NULL
+                      AND COALESCE(processing_signature, false) = false
+                      RETURNING id
+                """),
+                {"ids": safe_ids, "org": org_id}
+            ).fetchall()
+            deleted_ids = {str(row.id) for row in result}
+            deleted_count = len(deleted_ids)
+            safe_paths = [
+                safe_paths_by_id[receipt_id]
+                for receipt_id in deleted_ids
+                if receipt_id in safe_paths_by_id
+            ]
             audit(db, org_id, "admin", user["id"], "BULK_DELETE_RECEIPTS", None,
-                  {"deleted": deleted_count, "blocked": len(blocked), "ids": safe_ids})
+                  {"deleted": deleted_count, "blocked": len(blocked), "ids": sorted(deleted_ids)})
+        else:
+            deleted_ids = set()
+            safe_paths = []
 
     # 3. Cleanup files outside transaction
     deleted_files = 0
     for path in safe_paths:
         try:
-            if path and os.path.exists(path):
-                os.remove(path)
+            safe_path = safe_join_under_storage(path)
+            if safe_path and os.path.exists(safe_path):
+                os.remove(safe_path)
                 deleted_files += 1
         except Exception as e:
             logger.warning(f"File cleanup failed for {path}: {str(e)}")
@@ -1273,6 +1309,8 @@ async def get_my_signature_token(
 
     if not doc:
         raise HTTPException(404, "receipt_not_found")
+    if not org_id or str(doc.get("organization_id")) != str(org_id):
+        raise HTTPException(404, "receipt_not_found")
 
     # 2. Verify ownership for employees (bimodal)
     is_enterprise = doc.get("source") == "enterprise"
@@ -1388,6 +1426,8 @@ async def download_receipt(
     
     if not doc:
         raise HTTPException(404, "receipt_not_found")
+    if not org_id or str(doc.get("organization_id")) != str(org_id):
+        raise HTTPException(404, "receipt_not_found")
 
     # Boundary Check (GAP-016)
     if user.get("role") == "admin":
@@ -1409,7 +1449,10 @@ async def download_receipt(
                 user_dni = None
                 user_email = str(user.get("email", "")).strip().lower()
                 if emp_id:
-                    dni_row = db.execute(text("SELECT dni FROM employees WHERE id = :eid"), {"eid": emp_id}).fetchone()
+                    dni_row = db.execute(
+                        text("SELECT dni FROM employees WHERE id = :eid AND organization_id = :org AND is_deleted = false"),
+                        {"eid": emp_id, "org": org_id},
+                    ).fetchone()
                     if dni_row: user_dni = dni_row.dni
                 
                 meta = doc.get("metadata", {})
@@ -1614,7 +1657,7 @@ async def sign_employer(
     if signer_id:
         # Use pre-registered company signer
         from payroll_core import sync_signer_image_from_db
-        sig_path_str = sync_signer_image_from_db(db, signer_id)
+        sig_path_str = sync_signer_image_from_db(db, signer_id, str(org_id))
         
         if not sig_path_str:
             # Legal Logging of missing signature (Requirement 2)
@@ -1796,7 +1839,7 @@ async def upload_payment_receipt(
     if not file:
         raise HTTPException(400, "archivo_requerido")
     
-    content = await file.read()
+    content = await file.read(10 * 1024 * 1024 + 1)
     if len(content) > 10 * 1024 * 1024:  # 10MB limit
         raise HTTPException(413, "archivo_excede_10mb")
     
@@ -1873,7 +1916,7 @@ async def download_payment_receipt(
     
     row = db.execute(
         text("""
-            SELECT payment_receipt_path FROM payroll_receipts
+            SELECT payment_receipt_path, employee_id FROM payroll_receipts
             WHERE id = :id AND organization_id = :org AND is_deleted = false
         """),
         {"id": receipt_id, "org": org_id}
@@ -1882,6 +1925,12 @@ async def download_payment_receipt(
     if not row:
         raise HTTPException(404, "receipt_not_found")
     
+    employee_id = user.get("employee_id")
+    if user.get("role") != "admin" and (
+        not employee_id or not row.employee_id or str(row.employee_id) != str(employee_id)
+    ):
+        raise HTTPException(404, "receipt_not_found")
+
     if not row.payment_receipt_path:
         raise HTTPException(404, "no_payment_receipt_attached")
     

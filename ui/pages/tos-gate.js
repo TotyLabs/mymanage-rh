@@ -3,7 +3,7 @@
  * Full-screen blocker forcing acceptance.
  */
 import { docsContent } from '../docs-content.js?v=20261125';
-import { tosAcceptance } from '../tos-acceptance.js?v=32';
+import { tosAcceptance } from '../tos-acceptance.js?v=125';
 import { ROUTES } from '../constants.js?v=32';
 
 export const render = async (container, params = {}) => {

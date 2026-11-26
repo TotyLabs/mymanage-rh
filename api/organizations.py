@@ -25,6 +25,8 @@ class OrganizationUpdateRequest(BaseModel):
     zip_code: Optional[str] = None
     activity: Optional[str] = None
     accept_tos: Optional[bool] = None
+    tos_version: Optional[str] = None
+    tos_content_sha256: Optional[str] = None
 
 from payroll_core import (
     get_db,
@@ -78,7 +80,7 @@ async def upload_org_logo(
     if str(user.get("organization_id")) != str(org_id):
         raise HTTPException(403, "not_authorized_for_this_organization")
 
-    content = await file.read()
+    content = await file.read(MAX_IMAGE_BYTES + 1)
     if not content:
         raise HTTPException(400, "empty_file")
 
@@ -176,23 +178,24 @@ async def update_my_organization(
                 {**update_fields, "oid": org_id}
             )
 
-            # Synchronize admin user email if organization email changed
-            if body.email:
-                db.execute(text("""
-                    UPDATE users 
-                    SET email = :email 
-                    WHERE organization_id = :oid AND role = 'admin'
-                """), {"email": str(body.email), "oid": org_id})
-
         # 2. Accept TOS for the current admin user
         if body.accept_tos:
+            if body.tos_version != config.TOS_VERSION:
+                raise HTTPException(409, "tos_version_outdated")
+            if body.tos_content_sha256 != config.TOS_CONTENT_SHA256:
+                raise HTTPException(409, "tos_content_outdated")
             db.execute(text("""
                 UPDATE users 
                 SET tos_accepted = true, 
                     tos_accepted_at = NOW(),
-                    tos_version = '1.0'
+                    tos_version = :tos_version,
+                    tos_content_sha256 = :tos_content_sha256
                 WHERE id = :uid
-            """), {"uid": user_id})
+            """), {
+                "uid": user_id,
+                "tos_version": config.TOS_VERSION,
+                "tos_content_sha256": config.TOS_CONTENT_SHA256,
+            })
 
         # 3. Audit
         audit(
@@ -202,7 +205,14 @@ async def update_my_organization(
             actor_id=user_id,
             action="COMPANY_ONBOARDING_UPDATE",
             entity_id=org_id,
-            data={**update_fields, "tos_accepted": body.accept_tos}
+            data={
+                **update_fields,
+                "tos_accepted": body.accept_tos,
+                "tos_version": config.TOS_VERSION if body.accept_tos else None,
+                "tos_content_sha256": (
+                    config.TOS_CONTENT_SHA256 if body.accept_tos else None
+                ),
+            }
         )
 
     return {"status": "ok"}
@@ -227,7 +237,19 @@ async def delete_my_organization(
             
             # 2. Soft delete all users in the organization
             db.execute(
-                text("UPDATE users SET is_deleted = true, deleted_at = NOW() WHERE organization_id = :org AND is_deleted = false"),
+                text("""
+                    UPDATE users
+                    SET is_deleted = true, is_active = false, deleted_at = NOW()
+                    WHERE organization_id = :org AND is_deleted = false
+                """),
+                {"org": org_id}
+            )
+
+            db.execute(
+                text("""
+                    DELETE FROM user_sessions
+                    WHERE user_id IN (SELECT id FROM users WHERE organization_id = :org)
+                """),
                 {"org": org_id}
             )
             

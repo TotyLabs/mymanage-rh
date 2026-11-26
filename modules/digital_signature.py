@@ -1154,18 +1154,42 @@ async def sign_send_otp(
     context_hash = VerificationService.compute_context_hash(
         str(data["receipt_id"]), token, raw_code, "signature_frictionless"
     )
+    stored_signature_token = VerificationService.token_storage_value(token)
     destination_hash = VerificationService.compute_destination_hash(destination)
+    attempt_window_start = utc_now() - timedelta(minutes=config.OTP_EXPIRATION_MINUTES)
 
     # Find or create a user record for this employee (needed for OTP storage)
     user_row = None
     if emp_email:
         user_row = db.execute(text(
-            "SELECT id FROM users WHERE email ILIKE :e AND organization_id = :oid"
+            """SELECT id FROM users
+               WHERE LOWER(TRIM(email)) = LOWER(TRIM(:e))
+                 AND organization_id = :oid AND is_deleted = false"""
         ), {"e": emp_email.strip().lower(), "oid": data["organization_id"]}).fetchone()
 
     user_id_for_otp = str(user_row.id) if user_row else str(data["employee_id"])
 
     with safe_transaction(db):
+        VerificationService.lock_challenge(
+            db, "signature_frictionless", str(data["receipt_id"]),
+            stored_signature_token, user_id_for_otp,
+        )
+        prior_attempts = db.execute(text("""
+            SELECT COALESCE(MAX(attempts), 0)
+            FROM verification_codes
+            WHERE receipt_id = :rid
+              AND signature_token = :token
+              AND context = 'signature_frictionless'
+              AND verified = false
+              AND created_at > :window_start
+        """), {
+            "rid": str(data["receipt_id"]),
+            "token": stored_signature_token,
+            "window_start": attempt_window_start,
+        }).scalar_one()
+        if prior_attempts >= config.OTP_MAX_ATTEMPTS:
+            raise HTTPException(429, "max_attempts_reached")
+
         # Invalidate prior codes for this signature request.
         db.execute(text("""
             UPDATE verification_codes SET expires_at = :now
@@ -1175,19 +1199,19 @@ async def sign_send_otp(
               AND verified = false
               AND used_at IS NULL
               AND created_at < :grace
-        """), {"now": utc_now(), "rid": str(data["receipt_id"]), "token": token,
+        """), {"now": utc_now(), "rid": str(data["receipt_id"]), "token": stored_signature_token,
                "grace": utc_now() - timedelta(seconds=30)})
 
         # Store the new OTP
         db.execute(text("""
             INSERT INTO verification_codes (
                 user_id, receipt_id, signature_token, code_hash, context,
-                context_hash, expires_at, ip_address, channel, destination_hash
-            ) VALUES (:uid, :rid, :st, :ch, :ctx, :ctx_hash, :exp, :ip, :chan, :dh)
+                context_hash, expires_at, ip_address, channel, destination_hash, attempts
+            ) VALUES (:uid, :rid, :st, :ch, :ctx, :ctx_hash, :exp, :ip, :chan, :dh, :attempts)
         """), {
             "uid": user_id_for_otp if user_row else None,
             "rid": str(data["receipt_id"]),
-            "st": token,
+            "st": stored_signature_token,
             "ch": code_hash,
             "ctx": "signature_frictionless",
             "ctx_hash": context_hash,
@@ -1195,6 +1219,7 @@ async def sign_send_otp(
             "ip": get_real_ip(request),
             "chan": channel,
             "dh": destination_hash,
+            "attempts": prior_attempts,
         })
 
     # Send the OTP via the appropriate channel
@@ -1247,6 +1272,11 @@ async def sign_verify_otp(
     context_hash = VerificationService.compute_context_hash(
         receipt_id, token, clean_code, "signature_frictionless"
     )
+    stored_signature_token = VerificationService.token_storage_value(token)
+    VerificationService.lock_challenge(
+        db, "signature_frictionless", receipt_id,
+        stored_signature_token, str(data["employee_id"]),
+    )
 
     otp_row = db.execute(text("""
         SELECT id, code_hash, context_hash, attempts, verified, channel, destination_hash
@@ -1261,7 +1291,7 @@ async def sign_verify_otp(
         ORDER BY created_at DESC LIMIT 5
     """), {
         "rid": receipt_id,
-        "token": token,
+        "token": stored_signature_token,
         "now": utc_now(),
         "max_attempts": config.OTP_MAX_ATTEMPTS,
     }).fetchall()
@@ -1425,6 +1455,8 @@ async def sign_verify_email(request: Request, token: str, user=Depends(require_a
     emp_email = (data["employee_email"] or "").strip().lower()
     if not emp_email or user_email != emp_email:
         raise HTTPException(403, "email_mismatch")
+    if not user.get("organization_id") or str(user["organization_id"]) != str(data["organization_id"]):
+        raise HTTPException(403, "cross_org_signature_attempt")
 
     return {"valid": True, "organization_name": data["organization_name"], "employee": data["employee_name"]}
 

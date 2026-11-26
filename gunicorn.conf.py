@@ -70,8 +70,8 @@ accesslog = os.getenv("GUNICORN_ACCESS_LOG", "-")
 errorlog = os.getenv("GUNICORN_ERROR_LOG", "-")
 loglevel = os.getenv("GUNICORN_LOG_LEVEL", "info")
 
-# Custom access log format: timestamp, status, method, path, response time, size
-access_log_format = '%(t)s "%(r)s" %(s)s %(b)s "%(f)s" %(L)ss'
+# Custom access log format: timestamp, method, status, size, response time (no request path)
+access_log_format = '%(t)s %(m)s %(s)s %(b)s %(L)ss'
 
 # =============================================================================
 # PROCESS NAMING

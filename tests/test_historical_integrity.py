@@ -1,18 +1,13 @@
-import sys
-import os
 import uuid
-import json
-from dotenv import load_dotenv
+from integration_db_guard import configure_local_test_database
 
-load_dotenv('/root/Downloads/MyManageRH-Payroll-Backup/.env')
-sys.path.append('/root/Downloads/MyManageRH-Payroll-Backup')
+TEST_DATABASE_URL = configure_local_test_database()
 
 from sqlalchemy import create_engine, text
-from config import DATABASE_URL
 from payroll_core import utc_now
 
 def test_historical_integrity_flow():
-    engine = create_engine(DATABASE_URL)
+    engine = create_engine(TEST_DATABASE_URL)
     org_id = str(uuid.uuid4())
     emp_id = str(uuid.uuid4())
     user_id = str(uuid.uuid4())

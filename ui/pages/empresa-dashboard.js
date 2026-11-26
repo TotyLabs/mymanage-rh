@@ -6,6 +6,7 @@ import {
   getMe,
   confirmAction,
   getApiBase,
+  esc,
 } from '../common.js';
 const RECEIPT_PREVIEW_LIMIT = 10;
 
@@ -1308,7 +1309,7 @@ export async function render(container, params) {
                     <span class="font-bold text-xs">${n.sender_name || 'Empleado'}</span>
                     <span class="text-[10px] text-slate-400">${n.created_at ? new Date(n.created_at).toLocaleDateString() : ''}</span>
                 </div>
-                <div class="text-xs text-slate-600 truncate">${n.message}</div>
+                <div class="text-xs text-slate-600 truncate">${esc(n.message)}</div>
             </div>
           `).join('');
         }

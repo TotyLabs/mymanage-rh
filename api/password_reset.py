@@ -78,8 +78,8 @@ async def forgot_password(
             # Audit log
             from sqlalchemy import text
             user_row = db.execute(
-                text("SELECT id, organization_id FROM users WHERE email = :e LIMIT 1"),
-                {"e": body.email}
+                text("SELECT id, organization_id FROM users WHERE LOWER(TRIM(email)) = :e AND is_deleted = false"),
+                {"e": body.email.strip().lower()}
             ).fetchone()
             if user_row:
                 with safe_transaction(db):
@@ -122,10 +122,24 @@ async def reset_password(
             "message": strength_error
         }
 
+    # Resolve the recovery target once and bind OTP consumption to that exact account.
+    from sqlalchemy import text
+    user_rows = db.execute(
+        text("""
+            SELECT id, organization_id FROM users
+            WHERE LOWER(TRIM(email)) = :email AND is_deleted = false
+        """),
+        {"email": body.email.strip().lower()},
+    ).fetchall()
+    if len(user_rows) != 1:
+        return {"status": "error", "message": "Código inválido o expirado."}
+    user_row = user_rows[0]
+
     # 2. Verify OTP
     from services.verification_service import VerificationService
     is_valid, error_msg = VerificationService.verify_code(
-        db, email=body.email, code=body.otp, context="password_reset"
+        db, email=body.email, code=body.otp, context="password_reset",
+        user_id=str(user_row.id),
     )
 
     if not is_valid:
@@ -141,29 +155,17 @@ async def reset_password(
         }
 
     # 3. Update Password & Purge Sessions
-    from sqlalchemy import text
-    user_row = db.execute(
-        text("SELECT id, organization_id FROM users WHERE email ILIKE :e"),
-        {"e": body.email.strip()}
-    ).fetchone()
-
-    if user_row:
-        user_id = str(user_row.id)
-        new_hash = hash_password(body.new_password)
-        with safe_transaction(db):
-            # Update password
-            db.execute(text("UPDATE users SET password_hash = :hash WHERE id = :uid"), 
-                       {"hash": new_hash, "uid": user_id})
-            
-            # Purge sessions
-            purge_user_sessions(db, user_id)
-            
-            # Audit
-            audit(
-                db, str(user_row.organization_id), "admin", user_id,
-                "PASSWORD_RESET_COMPLETED", user_id,
-                {"ip": get_real_ip(request), "channel": "otp"}
-            )
+    user_id = str(user_row.id)
+    new_hash = hash_password(body.new_password)
+    with safe_transaction(db):
+        db.execute(text("UPDATE users SET password_hash = :hash WHERE id = :uid"),
+                   {"hash": new_hash, "uid": user_id})
+        purge_user_sessions(db, user_id)
+        audit(
+            db, str(user_row.organization_id), "admin", user_id,
+            "PASSWORD_RESET_COMPLETED", user_id,
+            {"ip": get_real_ip(request), "channel": "otp"}
+        )
 
     return {
         "status": "ok",
@@ -181,10 +183,23 @@ async def reset_clave_empresa(
     Consumes a password reset OTP for a Company, invalidates the old Clave,
     generates a NEW Clave, and returns it.
     """
-    # 1. Verify OTP
+    from sqlalchemy import text
+    admin_rows = db.execute(
+        text("""
+            SELECT id, organization_id, full_name FROM users
+            WHERE LOWER(TRIM(email)) = :email AND role = 'admin' AND is_deleted = false
+        """),
+        {"email": body.email.strip().lower()},
+    ).fetchall()
+    if len(admin_rows) != 1:
+        return {"status": "error", "message": "Código inválido o expirado."}
+    user_row = admin_rows[0]
+
+    # 1. Verify OTP for the exact admin account.
     from services.verification_service import VerificationService
     is_valid, error_msg = VerificationService.verify_code(
-        db, email=body.email, code=body.otp, context="company_key_reset"
+        db, email=body.email, code=body.otp, context="company_key_reset",
+        user_id=str(user_row.id),
     )
 
     if not is_valid:
@@ -194,17 +209,6 @@ async def reset_clave_empresa(
         elif error_msg == "code_already_used":
             msg = "Este código ya fue utilizado."
         return {"status": "error", "message": msg}
-
-    from sqlalchemy import text
-    user_row = db.execute(
-        text("SELECT id, organization_id, full_name FROM users WHERE email ILIKE :e AND role = 'admin' LIMIT 1"),
-        {"e": body.email.strip()}
-    ).fetchone()
-
-    if not user_row:
-        # Prevent enumeration
-        import time; time.sleep(0.5)
-        return {"status": "error", "message": "No se encontró una empresa asociada a este correo."}
 
     org_id = user_row.organization_id
     user_id = str(user_row.id)

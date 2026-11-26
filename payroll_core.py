@@ -18,10 +18,10 @@ from contextlib import contextmanager
 
 from fastapi import Depends, HTTPException, Request, Cookie
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker, Session
 from pathlib import Path
 import bcrypt
-from slowapi.util import get_remote_address
 from slowapi import Limiter
 from services.redis_service import redis_service
 
@@ -31,7 +31,7 @@ def user_ip_key(request: Request):
     Prevents a single authenticated user from saturating heavy endpoints 
     even if they rotate IPs or use a shared VPN/NAT.
     """
-    ip = get_remote_address(request)
+    ip = get_real_ip(request)
     
     # Try to identify user without hitting DB if possible
     # Most routes have 'require_auth' which populates request.state.user
@@ -327,7 +327,7 @@ engine = create_engine(
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=get_real_ip,
     storage_uri=config.REDIS_URL if config.REDIS_URL else None,
     in_memory_fallback_enabled=True,
     key_prefix="mymanagerh-limiter",
@@ -549,15 +549,33 @@ def get_current_user(db: Session, session_token: Optional[str]) -> Optional[Dict
                     if expires_at_dt and expires_at_dt > now:
                         user_id = cached.get("user_id")
                         if user_id:
+                            active_session = db.execute(text("""
+                                SELECT 1
+                                FROM user_sessions
+                                WHERE session_token_hash = :token_hash
+                                  AND user_id = :user_id
+                                  AND expires_at > :now
+                                LIMIT 1
+                            """), {
+                                "token_hash": token_hash,
+                                "user_id": user_id,
+                                "now": now,
+                            }).fetchone()
+                            if not active_session:
+                                redis_service.delete_session(token_hash)
+                                return None
+
                             row = db.execute(text("""
                                 SELECT u.id, u.email, u.full_name, u.role, u.organization_id, u.employee_id, u.is_active, u.user_status,
-                                       u.tos_accepted, u.tos_accepted_at, u.tos_version,
+                                       u.tos_accepted, u.tos_accepted_at, u.tos_version, u.tos_content_sha256,
                                        o.name as organization_name, o.cuit as organization_cuit, o.email as organization_email,
                                        (SELECT signature_path FROM user_signatures WHERE user_id = u.id AND is_active = true LIMIT 1) AS sig_path
                                 FROM users u
                                 LEFT JOIN organizations o ON o.id = u.organization_id
                                 WHERE u.id = :user_id
                                   AND u.is_active = true
+                                  AND u.is_deleted = false
+                                  AND (u.organization_id IS NULL OR o.is_active = true)
                                   AND u.user_status != 'pending_verification'
                             """), {"user_id": user_id}).fetchone()
                             if row:
@@ -590,13 +608,14 @@ def get_current_user(db: Session, session_token: Optional[str]) -> Optional[Dict
                                     "tos_accepted": bool(m["tos_accepted"]),
                                     "tos_accepted_at": m["tos_accepted_at"],
                                     "tos_version": m["tos_version"],
+                                    "tos_content_sha256": m["tos_content_sha256"],
                                 }
         except Exception as exc:
             logger.warning(f"redis.session_lookup_failed: token_hash={token_hash} error={exc}")
 
     row = db.execute(text("""
         SELECT u.id, u.email, u.full_name, u.role, u.organization_id, u.employee_id, u.is_active, u.user_status,
-                u.tos_accepted, u.tos_accepted_at, u.tos_version,
+                u.tos_accepted, u.tos_accepted_at, u.tos_version, u.tos_content_sha256,
                 o.name as organization_name, o.cuit as organization_cuit, o.email as organization_email,
                 (SELECT signature_path FROM user_signatures WHERE user_id = u.id AND is_active = true LIMIT 1) AS sig_path
         FROM user_sessions s
@@ -604,6 +623,8 @@ def get_current_user(db: Session, session_token: Optional[str]) -> Optional[Dict
         LEFT JOIN organizations o ON o.id = u.organization_id
         WHERE s.session_token_hash = :token_hash 
           AND u.is_active = true
+          AND u.is_deleted = false
+          AND (u.organization_id IS NULL OR o.is_active = true)
           AND u.user_status != 'pending_verification'
           AND (
               s.expires_at > :now 
@@ -646,6 +667,7 @@ def get_current_user(db: Session, session_token: Optional[str]) -> Optional[Dict
         "tos_accepted": bool(m["tos_accepted"]),
         "tos_accepted_at": m["tos_accepted_at"],
         "tos_version": m["tos_version"],
+        "tos_content_sha256": m["tos_content_sha256"],
     }
 
     if redis_service:
@@ -700,13 +722,20 @@ def require_auth(
 
     if not user_status_allows_session(user.get("user_status")):
         raise HTTPException(401, "not_authenticated")
+
+    request.state.user = user
     
     # Phase 1 Hardening: Row-Level Security (RLS) Session Injection
     if user.get("organization_id"):
         try:
-            db.execute(text("SET app.current_org_id = :oid"), {"oid": user["organization_id"]})
-        except Exception as e:
+            db.execute(
+                text("SELECT set_config('app.current_org_id', :oid, true)"),
+                {"oid": user["organization_id"]},
+            )
+        except SQLAlchemyError as e:
             logger.error(f"rls.session_init_failed: {e}")
+            db.rollback()
+            raise HTTPException(503, "tenant_isolation_unavailable") from e
             
     return user
 
@@ -841,14 +870,20 @@ def normalize_dni(dni: str) -> str:
     return clean
 
 
-def sync_signer_image_from_db(db, signer_id: str) -> Optional[str]:
+def sync_signer_image_from_db(db, signer_id: str, organization_id: str) -> Optional[str]:
     """
     Checks if a signer image exists on disk. If not, attempts to restore it from DB (BYTEA).
     Returns the path if exists or restored, None otherwise.
     """
     row = db.execute(
-        text("SELECT signature_image_path, signature_image_data FROM company_signers WHERE id = :id"),
-        {"id": signer_id}
+        text("""
+            SELECT signature_image_path, signature_image_data
+            FROM company_signers
+            WHERE id = :id
+              AND organization_id = :organization_id
+              AND is_active = true
+        """),
+        {"id": signer_id, "organization_id": organization_id}
     ).fetchone()
 
     if not row or not row.signature_image_path:
@@ -1179,17 +1214,39 @@ def create_signature_request(
     try:
         from uuid import UUID
         # Check new architecture first
-        row = db.execute(text("SELECT id FROM receipts WHERE id = :rid FOR UPDATE"), {"rid": receipt_id}).fetchone()
+        row = db.execute(text("""
+            SELECT id, company_id, user_id, is_deleted
+            FROM receipts
+            WHERE id = :rid
+            FOR UPDATE
+        """), {"rid": receipt_id}).fetchone()
         if row:
             source = "enterprise"
+            if (
+                str(row.company_id) != str(organization_id)
+                or bool(row.is_deleted)
+                or str(row.user_id) != str(employee_id)
+            ):
+                raise HTTPException(404, "receipt_not_found")
     except ValueError:
         pass
         
     if not row:
         # Check legacy architecture
-        row = db.execute(text("SELECT id FROM payroll_receipts WHERE id = :rid FOR UPDATE"), {"rid": receipt_id}).fetchone()
+        row = db.execute(text("""
+            SELECT id, organization_id, employee_id, is_deleted
+            FROM payroll_receipts
+            WHERE id = :rid
+            FOR UPDATE
+        """), {"rid": receipt_id}).fetchone()
         if not row:
              return None # Or raise 404
+        if (
+            str(row.organization_id) != str(organization_id)
+            or bool(row.is_deleted)
+            or (row.employee_id and str(row.employee_id) != str(employee_id))
+        ):
+            raise HTTPException(404, "receipt_not_found")
 
     # 2. Delete any existing pending SR for this receipt (Dual-FK way)
     rid_col = "receipt_id" if source == "payroll" else "enterprise_receipt_id"

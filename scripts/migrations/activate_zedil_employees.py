@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""
-Activate ZEDIL S.A. employees and set passwords to their CUIL.
-
-This script:
-- Finds all pre-registered employees of ZEDIL S.A.
-- Sets their status to 'active'
-- Sets each user's password to their CUIL (bcrypt hashed)
-"""
+"""Report legacy ZEDIL accounts; activation must use the verified OTP flow."""
 
 import argparse
 import json
@@ -21,7 +14,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from sqlalchemy import create_engine, text
-from payroll_core import hash_password
 
 
 def load_env() -> None:
@@ -37,6 +29,10 @@ def load_env() -> None:
 
 
 def activate_employees(execute: bool = False) -> Dict[str, object]:
+    if execute:
+        raise RuntimeError(
+            "Bulk activation is disabled: never use DNI/CUIL as a password or bypass channel verification."
+        )
     load_env()
     db_url = os.getenv("DATABASE_URL")
     if not db_url:
@@ -114,43 +110,6 @@ def activate_employees(execute: bool = False) -> Dict[str, object]:
             "error": error,
         })
         
-        # Execute changes if requested
-        if execute and not error:
-            try:
-                with engine.connect() as conn:
-                    # 1. Update employee status to 'active'
-                    conn.execute(
-                        text("""
-                            update employees 
-                            set status = 'active', profile_completed = true
-                            where id = :emp_id
-                        """),
-                        {"emp_id": emp_id},
-                    )
-                    
-                    # 2. Update user password to CUIL (hashed)
-                    password_hash = hash_password(cuil)
-                    conn.execute(
-                        text("""
-                            update users
-                            set password_hash = :pwd_hash, is_verified = true, user_status = 'active'
-                            where id = :user_id
-                        """),
-                        {"pwd_hash": password_hash, "user_id": user_id},
-                    )
-                    
-                    conn.commit()
-                    
-                    summary["activated"] += 1
-                    summary["password_updated"] += 1
-                    rows[-1]["action"] = "completed"
-                    
-            except Exception as exc:
-                error_msg = str(exc)[:100]
-                summary["errors"].append({"employee_id": emp_id, "error": error_msg})
-                rows[-1]["action"] = "error"
-                rows[-1]["error"] = error_msg
-    
     return {
         "summary": summary,
         "rows": rows,
@@ -159,12 +118,12 @@ def activate_employees(execute: bool = False) -> Dict[str, object]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Activate ZEDIL employees and set passwords to CUIL"
+        description="Report ZEDIL activation candidates; activation is OTP-only"
     )
     parser.add_argument(
         "--execute",
         action="store_true",
-        help="Activate employees and set passwords",
+        help="Deprecated and rejected; use the verified account activation flow",
     )
     parser.add_argument(
         "--json-out",

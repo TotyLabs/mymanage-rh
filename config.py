@@ -9,6 +9,7 @@ Evita hardcodes, permite overrides via env vars, y documenta el comportamiento e
 
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 # =============================================================================
@@ -21,6 +22,8 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 BASE_DIR = Path(__file__).resolve().parent
 UI_DIR = BASE_DIR / "ui"
 SYSTEM_NAME = os.getenv("SYSTEM_NAME", "MyManageRH")
+TOS_VERSION = "1.0"
+TOS_CONTENT_SHA256 = "f415a29f2744679779a234f30048be277d62c17681549f2291ff1e12622bebd6"
 
 # =============================================================================
 # DATABASE POOL (wired to .env, consumed by payroll_core.py)
@@ -363,7 +366,7 @@ ERROR_MESSAGES = {
 # X.509 Configuration (Standard & Phase 3 PKI)
 # Using absolute resolved paths to avoid CWD issues on Windows/OneDrive
 X509_CERT_PATH = os.getenv("X509_CERT_PATH", str((BASE_DIR / "certs" / "signer_cert.crt").resolve()))
-X509_KEY_PATH = os.getenv("X509_KEY_PATH", str((BASE_DIR / "certs" / "root_key.pem").resolve()))
+X509_KEY_PATH = os.getenv("X509_KEY_PATH", str((BASE_DIR / "certs" / "signer_key.pem").resolve()))
 ROOT_CA_PATH = os.getenv("ROOT_CA_PATH", str((BASE_DIR / "certs" / "root_ca.crt").resolve()))
 ROOT_KEY_PATH = os.getenv("ROOT_KEY_PATH", str((BASE_DIR / "certs" / "root_key.pem").resolve()))
 
@@ -375,6 +378,11 @@ if not X509_P12_PASSWORD and PRODUCTION:
     raise RuntimeError("CRITICAL: X509_P12_PASSWORD env var is REQUIRED in production. Set it in .env.")
 
 STRICT_REVOCATION_CHECK = os.getenv("STRICT_REVOCATION_CHECK", "true").lower() == "true"
+PKI_REVOCATION_OPERATOR_USER_IDS = frozenset(
+    user_id.strip().lower()
+    for user_id in os.getenv("PKI_REVOCATION_OPERATOR_USER_IDS", "").split(",")
+    if user_id.strip()
+)
 
 # HSM / KMS Storage Configuration (PKCS#11 compliance)
 HSM_ENABLED = os.getenv("HSM_ENABLED", "false").lower() == "true"
@@ -392,6 +400,10 @@ CERT_PATH = Path(X509_CERT_PATH)
 KEY_PATH = Path(X509_KEY_PATH)
 
 TSA_URL = os.getenv("TSA_URL", "http://timestamp.digicert.com")
+if PRODUCTION:
+    tsa_url_parts = urlsplit(TSA_URL)
+    if tsa_url_parts.scheme.lower() != "https" or not tsa_url_parts.netloc:
+        raise RuntimeError("TSA_URL must be an HTTPS URL in production")
 CONTACT_INFO = os.getenv("CONTACT_INFO", "mymanagerh.payroll@gmail.com")
 
 # =============================================================================

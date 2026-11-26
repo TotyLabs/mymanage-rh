@@ -74,7 +74,18 @@ def test_transparent_encryption_enabled(temp_plaintext_file):
     finally:
         config.APP_ENCRYPTION_ENABLED = old_val
 
-def test_csrf_middleware_exempt_and_allow():
+def _mock_missing_otp_user(monkeypatch):
+    from services.verification_service import VerificationService
+
+    monkeypatch.setattr(
+        VerificationService,
+        "create_code",
+        staticmethod(lambda *_args, **_kwargs: (None, "user_not_found")),
+    )
+
+
+def test_csrf_middleware_exempt_and_allow(monkeypatch):
+    _mock_missing_otp_user(monkeypatch)
     client = TestClient(app)
     
     # State-changing method without X-Requested-With should fail
@@ -88,7 +99,8 @@ def test_csrf_middleware_exempt_and_allow():
     # OTP or User Not Found returned as 200 (no-enumeration)
     assert response.status_code == 200
 
-def test_csrf_origin_header_validation():
+def test_csrf_origin_header_validation(monkeypatch):
+    _mock_missing_otp_user(monkeypatch)
     client = TestClient(app)
     headers = {
         "X-Requested-With": "XMLHttpRequest",

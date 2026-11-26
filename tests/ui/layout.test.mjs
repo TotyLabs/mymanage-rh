@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const source = (await readFile(new URL('../../ui/layout.js', import.meta.url), 'utf8'))
+  .replace(/^import .*?;\s*/m, '');
+const layout = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+
+function createRoot(route) {
+  let html = '';
+  return {
+    querySelector(selector) {
+      if (selector === '#page') {
+        return {
+          innerHTML: '<article id="server-rendered">Contenido disponible</article>',
+          dataset: { prerenderedRoute: route },
+        };
+      }
+      return null;
+    },
+    set innerHTML(value) {
+      html = value;
+    },
+    get html() {
+      return html;
+    },
+  };
+}
+
+test('layout keeps prerendered content when it matches the requested route', () => {
+  const previousLocation = globalThis.location;
+  globalThis.location = { hash: '', pathname: '/ui/', search: '' };
+  const root = createRoot('#/');
+
+  try {
+    layout.renderLayout(root);
+  } finally {
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+  }
+
+  assert.match(root.html, /data-prerendered-route="#\/"/);
+  assert.match(root.html, /<article id="server-rendered">Contenido disponible<\/article>/);
+  assert.match(root.html, /class="route-progress"/);
+});
+
+test('layout drops the landing prerender when another route was requested', () => {
+  const previousLocation = globalThis.location;
+  globalThis.location = { hash: '#/select-role', pathname: '/ui/', search: '' };
+  const root = createRoot('#/');
+
+  try {
+    layout.renderLayout(root);
+  } finally {
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+  }
+
+  assert.doesNotMatch(root.html, /data-prerendered-route/);
+  assert.doesNotMatch(root.html, /server-rendered/);
+});
+
+test('layout maps a clean legal URL to its prerendered documentation route', () => {
+  const previousLocation = globalThis.location;
+  globalThis.location = { hash: '', pathname: '/terminos-y-condiciones', search: '' };
+  const root = createRoot('#/documentacion?docId=tos');
+
+  try {
+    layout.renderLayout(root);
+  } finally {
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+  }
+
+  assert.match(root.html, /data-prerendered-route="#\/documentacion\?docId=tos"/);
+  assert.match(root.html, /server-rendered/);
+});

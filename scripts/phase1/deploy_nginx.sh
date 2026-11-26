@@ -2,7 +2,9 @@
 # Despliega la configuración de Nginx y recarga el servicio.
 set -euo pipefail
 
-CONF_SRC="$(pwd)/deployment/nginx/payroll_nginx.conf"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+CONF_SRC="$REPO_ROOT/deployment/nginx/payroll_nginx.conf"
 CONF_DST="/etc/nginx/sites-available/payroll"
 
 if [[ $EUID -ne 0 ]]; then

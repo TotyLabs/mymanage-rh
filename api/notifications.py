@@ -14,6 +14,7 @@ from services.email_service import EmailService
 import config
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
+MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 
 @router.post("")
 async def create_notification(
@@ -45,15 +46,28 @@ async def create_notification(
         raw_ids = [r.strip() for r in recipient_ids.split(",") if r.strip()]
         for tid in raw_ids:
             # Resolve each tid if it's an employee_id instead of user_id
-            user_match = db.query(User).filter(User.id == tid).first()
+            user_match = db.query(User).filter(
+                User.id == tid,
+                User.organization_id == org_id,
+                User.role == "employee",
+            ).first()
             if not user_match:
-                emp = db.query(Employee).filter(Employee.id == tid).first()
+                emp = db.query(Employee).filter(
+                    Employee.id == tid,
+                    Employee.organization_id == org_id,
+                ).first()
                 if emp:
-                    user_match = db.query(User).filter(User.employee_id == emp.id).first()
+                    user_match = db.query(User).filter(
+                        User.employee_id == emp.id,
+                        User.organization_id == org_id,
+                        User.role == "employee",
+                    ).first()
                     if user_match:
                         target_users.append(user_match.id)
                     else:
                         user_match = db.query(User).filter(
+                            User.organization_id == org_id,
+                            User.role == "employee",
                             or_(User.username == emp.cuil, User.username == emp.dni)
                         ).first()
                         if user_match:
@@ -82,10 +96,12 @@ async def create_notification(
         file_ext = os.path.splitext(file.filename)[1]
         relative_path = os.path.join("notifications", str(org_id), batch_id, f"attachment{file_ext}")
         safe_path = safe_join_under_storage(relative_path)
-        
+        content = await file.read(MAX_ATTACHMENT_BYTES + 1)
+        if len(content) > MAX_ATTACHMENT_BYTES:
+            raise HTTPException(status_code=413, detail="file_too_large")
         os.makedirs(os.path.dirname(safe_path), exist_ok=True)
         with open(safe_path, "wb") as f:
-            f.write(await file.read())
+            f.write(content)
         file_path = relative_path
 
     for target_user_id in target_users:
@@ -166,15 +182,24 @@ def get_notifications(
         # Sent to company
         filters.append(and_(Notification.recipient_user_id == None, Notification.company_id == org_id, Notification.is_deleted_by_recipient == False))
 
-    notifs = db.query(Notification).filter(or_(*filters)).order_by(Notification.created_at.desc()).all()
+    notifs = db.query(Notification).filter(
+        Notification.company_id == org_id,
+        or_(*filters),
+    ).order_by(Notification.created_at.desc()).all()
     
     result = []
     for n in notifs:
         # Fetch sender info
-        sender = db.query(User).filter(User.id == n.sender_user_id).first()
+        sender = db.query(User).filter(
+            User.id == n.sender_user_id,
+            User.organization_id == org_id,
+        ).first()
         recipient = None
         if n.recipient_user_id:
-            recipient = db.query(User).filter(User.id == n.recipient_user_id).first()
+            recipient = db.query(User).filter(
+                User.id == n.recipient_user_id,
+                User.organization_id == org_id,
+            ).first()
 
         result.append({
             "id": n.id,
@@ -207,7 +232,10 @@ def get_unread_count(
         # Unread messages sent to company
         filters.append(and_(Notification.recipient_user_id == None, Notification.company_id == org_id, Notification.is_read == False, Notification.is_deleted_by_recipient == False))
         
-    count = db.query(Notification).filter(or_(*filters)).count()
+    count = db.query(Notification).filter(
+        Notification.company_id == org_id,
+        or_(*filters),
+    ).count()
     return {"status": "ok", "count": count}
 
 @router.post("/{notification_id}/read")
@@ -219,7 +247,10 @@ def mark_as_read(
     user_id = current_user["id"]
     role = current_user["role"]
     
-    notif = db.query(Notification).filter(Notification.id == notification_id).first()
+    notif = db.query(Notification).filter(
+        Notification.id == notification_id,
+        Notification.company_id == current_user["organization_id"],
+    ).first()
     if not notif:
         raise HTTPException(status_code=404, detail="Notification not found")
         
@@ -241,17 +272,24 @@ def delete_notification(
     user_id = current_user["id"]
     role = current_user["role"]
     
-    notif = db.query(Notification).filter(Notification.id == notification_id).first()
+    notif = db.query(Notification).filter(
+        Notification.id == notification_id,
+        Notification.company_id == current_user["organization_id"],
+    ).first()
     if not notif:
         raise HTTPException(status_code=404, detail="Notification not found")
-        
-    # Independent deletion logic
+
+    if notif.sender_user_id != user_id and not (
+        notif.recipient_user_id == user_id
+        or (notif.recipient_user_id is None and role == "admin")
+    ):
+        raise HTTPException(status_code=404, detail="Notification not found")
+
     if notif.sender_user_id == user_id:
         notif.is_deleted_by_sender = True
-    
     if (notif.recipient_user_id == user_id) or (notif.recipient_user_id is None and role == "admin"):
         notif.is_deleted_by_recipient = True
-        
+
     db.commit()
     return {"status": "ok"}
 
@@ -267,11 +305,24 @@ def get_notification_file(
         Notification.company_id == org_id
     ).first()
     
-    if not notif or not notif.file_path:
+    is_participant = notif and (
+        notif.sender_user_id == current_user["id"]
+        or notif.recipient_user_id == current_user["id"]
+        or (notif.recipient_user_id is None and current_user["role"] == "admin")
+    )
+    if not is_participant or not notif.file_path:
         raise HTTPException(status_code=404, detail="File not found")
         
     safe_path = safe_join_under_storage(notif.file_path)
     if not os.path.exists(safe_path):
         raise HTTPException(status_code=404, detail="File does not exist on disk")
         
-    return FileResponse(safe_path)
+    return FileResponse(
+        safe_path,
+        media_type="application/octet-stream",
+        filename=os.path.basename(safe_path),
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )

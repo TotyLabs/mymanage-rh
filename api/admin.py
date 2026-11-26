@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image
 import tempfile
 
+import config
 from payroll_core import (
     get_db,
     require_admin,
@@ -43,7 +44,7 @@ async def upload_employer_signature(
         raise HTTPException(400, "admin_has_no_organization")
 
     try:
-        content = await file.read()
+        content = await file.read(MAX_IMAGE_BYTES + 1)
 
         if not content:
             raise HTTPException(400, "empty_file")
@@ -154,7 +155,7 @@ async def upload_company_logo(
         raise HTTPException(400, "admin_has_no_organization")
 
     try:
-        content = await file.read()
+        content = await file.read(MAX_IMAGE_BYTES + 1)
 
         if not content:
             logger.warning("admin.upload_logo_failed: empty_file", extra={"org_id": org_id})
@@ -329,14 +330,6 @@ async def update_organization_details(
     with safe_transaction(db):
         sql = f"UPDATE organizations SET {', '.join(updates)} WHERE id = :oid"
         db.execute(text(sql), params)
-
-        # Synchronize admin user email if organization email changed
-        if "email" in params:
-            db.execute(text("""
-                UPDATE users 
-                SET email = :email 
-                WHERE organization_id = :oid AND role = 'admin'
-            """), {"email": params["email"], "oid": org_id})
 
         audit(
             db=db,

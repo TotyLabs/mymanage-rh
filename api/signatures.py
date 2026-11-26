@@ -16,13 +16,16 @@ import imghdr
 from typing import Dict, Any, Optional
 from fastapi import APIRouter, Request, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 # Import from core
 from payroll_core import get_db, logger, safe_transaction, require_auth, resolve_storage_path, ALLOWED_STORAGE_DIR
 from services.document_service import DocumentService
+from services.encryption_service import get_encryption_service
 from modules.digital_signature import DigitalSignatureEngine, _pdf_executor
+import config
 
 router = APIRouter(prefix="/api/signatures", tags=["signatures"])
 
@@ -176,6 +179,67 @@ def _resolve_active_signature_path(user_id: str, db: Session) -> Optional[Path]:
     return None
 
 
+def _decrypt_signature_if_needed(
+    db: Session,
+    path: Path,
+    user: Dict[str, Any],
+    expected_hash: Optional[str] = None,
+) -> tuple[Path, Optional[Path]]:
+    service = get_encryption_service()
+    organization_id = str(user.get("organization_id") or "")
+    if not organization_id:
+        raise HTTPException(500, "organizacion_requerida_para_leer_firma")
+    metadata = service.get_metadata_for_path(db, path, organization_id)
+    if not metadata:
+        if config.APP_ENCRYPTION_ENABLED:
+            logger.warning(
+                "signature.legacy_plaintext_access user_id=%s path=%s",
+                user.get("id"),
+                service.storage_key(path),
+            )
+        return path, None
+    if metadata.get("purpose") != "user_signature_image":
+        raise HTTPException(500, "firma_cifrada_con_proposito_invalido")
+
+    actor_type = user.get("role")
+    if actor_type not in {"admin", "employee"}:
+        actor_type = "system"
+    try:
+        temp_path = service.decrypt_file_to_temp(
+            db,
+            path,
+            organization_id=organization_id,
+            actor_id=str(user["id"]) if user.get("id") else None,
+            actor_type=actor_type,
+            purpose="user_signature_image",
+            expected_plaintext_sha256=expected_hash or metadata.get("plaintext_sha256"),
+            suffix=path.suffix,
+        )
+    except Exception as exc:
+        logger.exception("signature.decrypt_failed user_id=%s", user.get("id"))
+        raise HTTPException(500, "error_al_abrir_firma") from exc
+    return temp_path, temp_path
+
+
+def _encrypt_signature_if_enabled(
+    path: Path,
+    user: Dict[str, Any],
+    plaintext_sha256: str,
+) -> Optional[Dict[str, Any]]:
+    if not config.APP_ENCRYPTION_ENABLED:
+        return None
+    organization_id = str(user.get("organization_id") or "")
+    if not organization_id:
+        raise HTTPException(400, "organizacion_requerida_para_cifrar_firma")
+    return get_encryption_service().encrypt_file_in_place(
+        path,
+        organization_id=organization_id,
+        purpose="user_signature_image",
+        file_id=str(uuid.uuid4()),
+        plaintext_sha256=plaintext_sha256,
+    )
+
+
 @router.get("/user/me")
 async def check_user_signature(
     user: Dict = Depends(require_auth),
@@ -224,6 +288,11 @@ async def save_user_signature(
 ):
     """Save the user's signature image (base64 from canvas or upload)."""
     user_id = user["id"]
+    tmp_path = None
+    sig_path = None
+    opt_path = None
+    encryption_metadata = None
+    signature_saved = False
 
     body = await request.json()
     sig_data = body.get("signature_image", "")
@@ -246,6 +315,7 @@ async def save_user_signature(
 
         user_dir = SIGNATURES_DIR / user_id
         user_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(user_dir, 0o700)
 
         # Save atomically via a temp file and process it
         tmp_fd, tmp_path = tempfile.mkstemp(dir=user_dir, suffix=ext)
@@ -280,9 +350,19 @@ async def save_user_signature(
 
         sig_path = user_dir / f"v{next_version}{ext}"
         os.replace(opt_path, str(sig_path))
+        os.chmod(sig_path, 0o600)
+
+        encryption_metadata = _encrypt_signature_if_enabled(sig_path, user, img_hash)
 
         # Update DB: Archive old signatures and insert new one
         with safe_transaction(db):
+            if encryption_metadata:
+                get_encryption_service().persist_metadata_and_audit(
+                    db,
+                    encryption_metadata,
+                    actor_id=str(user_id),
+                    actor_type="employee" if user.get("role") == "employee" else "admin",
+                )
             db.execute(text("UPDATE user_signatures SET is_active = false WHERE user_id = :uid"), {"uid": user_id})
             db.execute(
                 text("""
@@ -313,6 +393,7 @@ async def save_user_signature(
                     pass
                 db.execute(text("DELETE FROM user_signatures WHERE id = :id"), {"id": old.id})
 
+        signature_saved = True
         logger.info(f"user_signature_saved: {user_id} v{next_version}")
         return {"status": "ok", "message": "firma_guardada"}
 
@@ -321,6 +402,22 @@ async def save_user_signature(
     except Exception as e:
         logger.exception("save_signature_error")
         raise HTTPException(500, "error_al_guardar_firma")
+    finally:
+        if sig_path and sig_path.exists() and not signature_saved:
+            try:
+                sig_path.unlink()
+            except OSError:
+                logger.exception("signature.failed_save_cleanup")
+        if opt_path and opt_path.exists():
+            try:
+                opt_path.unlink()
+            except OSError:
+                logger.exception("signature.optimized_temp_cleanup")
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                logger.exception("signature.source_temp_cleanup_failed")
 
 
 @router.post("/user/upload-sign")
@@ -343,15 +440,22 @@ async def upload_and_sign_document(
     if not filename.lower().endswith(".pdf") and file.content_type != "application/pdf":
         raise HTTPException(400, "solo_se_permiten_pdfs")
 
-    file_bytes = await file.read()
+    file_bytes = await file.read(config.MAX_FILE_SIZE + 1)
     if not file_bytes:
         raise HTTPException(400, "archivo_vacio")
+    if len(file_bytes) > config.MAX_FILE_SIZE:
+        raise HTTPException(413, "file_too_large")
 
     signature_path = _resolve_active_signature_path(user["id"], db)
     if not signature_path:
         raise HTTPException(400, "firma_no_encontrada")
 
-    signature_bytes = signature_path.read_bytes()
+    signature_file, decrypted_temp = _decrypt_signature_if_needed(db, signature_path, user)
+    try:
+        signature_bytes = signature_file.read_bytes()
+    finally:
+        if decrypted_temp:
+            decrypted_temp.unlink(missing_ok=True)
 
     employee_dni = user.get("dni")
     employee_cuil = user.get("cuil")
@@ -488,7 +592,7 @@ async def get_user_signature_image(
     user_id = user["id"]
 
     row = db.execute(
-        text("SELECT signature_path FROM user_signatures WHERE user_id = :id AND is_active = true ORDER BY created_at DESC LIMIT 1"),
+        text("SELECT signature_path, signature_hash FROM user_signatures WHERE user_id = :id AND is_active = true ORDER BY created_at DESC LIMIT 1"),
         {"id": user_id}
     ).fetchone()
 
@@ -518,11 +622,15 @@ async def get_user_signature_image(
         else "image/png"
     )
 
+    response_file, decrypted_temp = _decrypt_signature_if_needed(
+        db, sig_file, user, getattr(row, "signature_hash", None)
+    )
     return FileResponse(
-        path=str(sig_file),
+        path=str(response_file),
         media_type=media_type,
         filename=sig_file.name,
         content_disposition_type="inline",
+        background=BackgroundTask(decrypted_temp.unlink, missing_ok=True) if decrypted_temp else None,
     )
 
 

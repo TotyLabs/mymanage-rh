@@ -45,8 +45,9 @@ def upgrade() -> None:
     # 2. Data Migration: payroll_receipts -> receipts
     # Link: payroll_receipts.employee_id -> employees.id <- users.employee_id
     op.execute("""
-        INSERT INTO receipts (user_id, company_id, file_path, file_hash, status, signed_at, created_at)
+        INSERT INTO receipts (id, user_id, company_id, file_path, file_hash, status, signed_at, created_at)
         SELECT 
+            pr.id,
             u.id, 
             pr.organization_id, 
             pr.receipt_pdf_path, 

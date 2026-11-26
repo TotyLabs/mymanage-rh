@@ -15,7 +15,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import config
-from payroll_core import ALLOWED_STORAGE_DIR, audit, safe_join_under_storage, utc_now
+from payroll_core import ALLOWED_STORAGE_DIR, audit, safe_join_under_storage, safe_transaction, utc_now
+from services.encryption_service import get_encryption_service
 
 
 def _field(key: str, label: str, marker: str, source: Optional[str] = None, required: bool = True, input_type: str = "text", options: Optional[list[str]] = None) -> dict[str, Any]:
@@ -466,9 +467,15 @@ def _replace_variants(page: fitz.Page, value: str, candidates: list[str], prefer
     return 0
 
 
-def render_instance(db: Session, document_id: str, organization_id: str) -> dict[str, Any]:
+def render_instance(
+    db: Session,
+    document_id: str,
+    organization_id: str,
+    actor_id: Optional[str] = None,
+) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT id, template_code, template_path, fields, employee_id, status
+        SELECT id, template_code, template_path, fields, employee_id, status,
+               rendered_pdf_path
         FROM labor_model_documents
         WHERE id = :id AND organization_id = :org
     """), {"id": document_id, "org": organization_id}).mappings().first()
@@ -492,7 +499,7 @@ def render_instance(db: Session, document_id: str, organization_id: str) -> dict
         raise FileNotFoundError("labor_model_template_missing")
 
     fields = row["fields"] or {}
-    output_rel = f"labor_models/{organization_id}/{document_id}/rendered.pdf"
+    output_rel = f"labor_models/{organization_id}/{document_id}/rendered-{uuid.uuid4().hex}.pdf"
     output = Path(ALLOWED_STORAGE_DIR) / output_rel
     output.parent.mkdir(parents=True, exist_ok=True)
     document = fitz.open(str(template))
@@ -516,14 +523,38 @@ def render_instance(db: Session, document_id: str, organization_id: str) -> dict
     document.save(str(output), garbage=4, deflate=True)
     document.close()
     digest = hashlib.sha256(output.read_bytes()).hexdigest()
-    db.execute(text("""
-        UPDATE labor_model_documents
-        SET rendered_pdf_path = :path, rendered_pdf_sha256 = :hash,
-            updated_at = :now,
-            status = CASE WHEN status = 'BORRADOR' THEN 'LISTO_PARA_FIRMAR' ELSE status END
-        WHERE id = :id AND organization_id = :org
-    """), {"path": output_rel, "hash": digest, "now": utc_now(), "id": document_id, "org": organization_id})
-    db.commit()
+    encryption_metadata = None
+    try:
+        if config.APP_ENCRYPTION_ENABLED:
+            encryption_metadata = get_encryption_service().encrypt_file_in_place(
+                output,
+                organization_id=organization_id,
+                purpose="labor_model_rendered_pdf",
+                plaintext_sha256=digest,
+            )
+        with safe_transaction(db):
+            db.execute(text("""
+                UPDATE labor_model_documents
+                SET rendered_pdf_path = :path, rendered_pdf_sha256 = :hash,
+                    updated_at = :now,
+                    status = CASE WHEN status = 'BORRADOR' THEN 'LISTO_PARA_FIRMAR' ELSE status END
+                WHERE id = :id AND organization_id = :org
+            """), {"path": output_rel, "hash": digest, "now": utc_now(), "id": document_id, "org": organization_id})
+            if encryption_metadata:
+                get_encryption_service().persist_metadata_and_audit(
+                    db,
+                    encryption_metadata,
+                    actor_id=actor_id,
+                    actor_type="admin" if actor_id else "system",
+                )
+    except Exception:
+        output.unlink(missing_ok=True)
+        raise
+
+    previous_path = row.get("rendered_pdf_path")
+    if previous_path and previous_path != output_rel:
+        old_output = Path(safe_join_under_storage(previous_path))
+        old_output.unlink(missing_ok=True)
     return {"path": str(output), "sha256": digest, "occurrences": occurrences}
 
 

@@ -51,7 +51,7 @@ Pendiente: definir política final de revocación y aceptación de fallos de TSA
 | CRL | Lista de revocación publicada en `/pki/root_ca.crl`. |
 | P12/PFX | Bundle local usado como signer si no se usa HSM. |
 | HSM/PKCS#11 | Modo opcional para firmar sin exponer clave privada en disco. SoftHSM se limita a desarrollo y testing; producción requiere un HSM de hardware. |
-| TSA | Servicio RFC 3161 configurable mediante `TSA_URL`. |
+| TSA | Servicio RFC 3161 configurable mediante `TSA_URL`; en producción se exige HTTPS. |
 | PKI vault | `pki_vault.py` usa AES-256-GCM para llaves versionadas bajo master key. |
 | Fingerprint | Huella SHA-256 del certificado registrada como evidencia. |
 

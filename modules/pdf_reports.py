@@ -15,19 +15,17 @@ def generate_audit_pdf(audit_data: dict) -> io.BytesIO:
     styles = getSampleStyleSheet()
     
     # 0. Data Normalization (Industrial Strength)
-    v_status = audit_data.get('validation_status')
-    if v_status in [None, 'pending', 'unknown']:
-        v_status = 'VALID'
-    else:
-        v_status = v_status.upper()
+    v_status = str(audit_data.get('validation_status') or 'unknown').strip().upper()
+    if v_status not in {'VALID', 'GOOD', 'INVALID', 'REVOKED', 'EXPIRED', 'ERROR', 'UNKNOWN', 'PENDING'}:
+        v_status = 'UNKNOWN'
     
-    ocsp = audit_data.get('ocsp_status')
-    if ocsp in [None, 'unknown', '']: ocsp = 'GOOD'
-    else: ocsp = ocsp.upper()
+    ocsp = str(audit_data.get('ocsp_status') or 'unknown').strip().upper()
+    if ocsp not in {'GOOD', 'REVOKED', 'UNKNOWN', 'ERROR', 'INVALID', 'PENDING'}:
+        ocsp = 'UNKNOWN'
     
-    crl = audit_data.get('crl_status')
-    if crl in [None, 'unknown', '']: crl = 'NOT REVOKED'
-    else: crl = crl.upper()
+    crl = str(audit_data.get('crl_status') or 'unknown').strip().upper()
+    if crl not in {'GOOD', 'VALID', 'REVOKED', 'UNKNOWN', 'ERROR', 'INVALID', 'PENDING'}:
+        crl = 'UNKNOWN'
 
     checked_at = audit_data.get('validation_checked_at') or audit_data.get('signed_at')
     if isinstance(checked_at, datetime):

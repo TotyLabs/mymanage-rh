@@ -26,7 +26,9 @@ logger = logging.getLogger("maintenance")
 
 # Parámetros Globales
 STORAGE_ROOT = Path(STORAGE_PATH)
-TEMP_DIR = Path("/tmp") if os.name != 'nt' else Path(os.environ.get("TEMP", "C:/Temp"))
+from services.secure_temp import get_secure_temp_dir
+
+TEMP_DIR = get_secure_temp_dir()
 MAX_TEMP_AGE_SECONDS = 24 * 60 * 60  # 24 horas
 MAX_UNSIGNED_PDF_MB = 3  # PDFs > 3MB no firmados
 
@@ -60,10 +62,10 @@ def cleanup_temp_files():
     logger.info("=== Limpiando archivos temporales ===")
     now = time.time()
     count = 0
-    # Buscar en TEMP_DIR
+    # Only clean this application's export temp files, never shared system temp files.
     if TEMP_DIR.exists():
-        for fpath in TEMP_DIR.glob("**/*"):
-            if fpath.is_file():
+        for fpath in TEMP_DIR.glob("payroll_export_*"):
+            if fpath.is_file() and fpath.suffix != ".zip":
                 age = now - fpath.stat().st_mtime
                 if age > MAX_TEMP_AGE_SECONDS:
                     logger.info(f"TEMP_CLEAN: {fpath} (Antigüedad: {age/3600:.1f}h)")
@@ -83,9 +85,9 @@ def cleanup_temp_zips():
     logger.info("=== Limpiando ZIPs temporales ===")
     now = time.time()
     count = 0
-    # Export zips were created via NamedTemporaryFile, so they should be in TEMP_DIR
+    # Only remove ZIPs created by this application in its restricted temp directory.
     if TEMP_DIR.exists():
-        for fpath in TEMP_DIR.glob("*.zip"):
+        for fpath in TEMP_DIR.glob("payroll_export_*.zip"):
             if fpath.is_file():
                 age = now - fpath.stat().st_mtime
                 if age > MAX_TEMP_AGE_SECONDS:

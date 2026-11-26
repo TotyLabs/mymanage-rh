@@ -106,6 +106,7 @@ def upgrade() -> None:
         DECLARE
             prev_hash TEXT;
         BEGIN
+            PERFORM pg_advisory_xact_lock(9137812, 1);
             -- Get context of previous record
             SELECT chain_hash INTO prev_hash FROM audit_log ORDER BY id DESC LIMIT 1;
             IF prev_hash IS NULL THEN

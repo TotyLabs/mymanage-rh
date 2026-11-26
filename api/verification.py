@@ -55,10 +55,23 @@ async def send_otp(
     ip_address = get_real_ip(request)
     channel = body.channel if body.channel in ("sms", "email") else "sms"
     
-    if channel == "sms" and not body.phone:
-        channel = "email"
+    verified_phone = None
+    if channel == "sms":
+        verified_phone = db.execute(text("""
+            SELECT e.phone
+            FROM users u
+            LEFT JOIN employees e ON e.id = u.employee_id
+            WHERE LOWER(TRIM(u.email)) = LOWER(TRIM(:email))
+              AND u.is_active = true
+              AND u.is_deleted = false
+              AND e.is_active = true
+              AND e.is_deleted = false
+            LIMIT 1
+        """), {"email": body.email}).scalar()
+        if not verified_phone:
+            channel = "email"
 
-    destination = body.phone if channel == "sms" else body.email
+    destination = verified_phone if channel == "sms" else body.email
 
     with safe_transaction(db):
         raw_code, status = VerificationService.create_code(
@@ -104,7 +117,7 @@ async def send_otp(
 
         # Send OTP in background
         if channel == "sms":
-            background_tasks.add_task(SmsService().send_otp, body.phone, raw_code, org_name)
+            background_tasks.add_task(SmsService().send_otp, verified_phone, raw_code, org_name)
         else:
             background_tasks.add_task(EmailService().send_verification_otp_email, body.email, raw_code, org_name)
 
@@ -118,6 +131,7 @@ async def send_otp(
 
 
 @router.post("/verify")
+@limiter.limit("5/minute")
 async def verify_otp(
     body: VerifyOtpRequest,
     request: Request,
@@ -126,6 +140,7 @@ async def verify_otp(
     """
     Verifies the OTP code.
     """
+    verification_error = None
     with safe_transaction(db):
         success, reason = VerificationService.verify_code(
             db, body.email, body.code,
@@ -154,11 +169,14 @@ async def verify_otp(
             audit(db, org_id or "00000000-0000-0000-0000-000000000000", "system", None, "OTP_FAILED", None, {
                 "email": body.email, "reason": reason, "receipt_id": body.receipt_id
             })
-            raise HTTPException(400, reason)
+            verification_error = reason
+        else:
+            audit(db, org_id or "00000000-0000-0000-0000-000000000000", "system", None, "OTP_VERIFIED", None, {
+                "email": body.email, "receipt_id": body.receipt_id
+            })
 
-        audit(db, org_id or "00000000-0000-0000-0000-000000000000", "system", None, "OTP_VERIFIED", None, {
-            "email": body.email, "receipt_id": body.receipt_id
-        })
+    if verification_error:
+        raise HTTPException(400, verification_error)
 
     return {"status": "ok", "verified": True}
 
@@ -187,19 +205,14 @@ async def resend_otp(
             WHERE u.email = :id OR e.phone = :id OR e.dni = :id
         """), {"id": identifier}).fetchone()
 
-        if not user:
-            # Silent fail for security, but return 404 if we want to be explicit for UX
-            # In this context (verify-account), the user should exist.
-            raise HTTPException(404, "usuario_no_encontrado")
+        if user:
+            from api.auth import trigger_registration_otp
+            background_tasks.add_task(
+                trigger_registration_otp,
+                user.email,
+                user.phone if identifier == user.phone else None,
+                user.org_name or "MyManageRH",
+                get_real_ip(request)
+            )
 
-        # 2. Trigger send (reuse logic from auth trigger)
-        from api.auth import trigger_registration_otp
-        background_tasks.add_task(
-            trigger_registration_otp, 
-            user.email, 
-            user.phone if identifier == user.phone else None, 
-            user.org_name or "MyManageRH", 
-            get_real_ip(request)
-        )
-
-    return {"status": "ok", "message": "otp_resent"}
+    return {"status": "ok", "message": "if_account_exists_otp_sent"}

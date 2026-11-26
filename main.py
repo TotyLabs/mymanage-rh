@@ -8,6 +8,7 @@ load_dotenv()
 
 import os
 import ipaddress
+import re
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 import asyncio
@@ -39,6 +40,7 @@ from payroll_core import (
     SessionLocal,
     STORAGE_ROOT,
     EmailSendFailedError,
+    require_admin,
 )
 from services.webhook_service import start_outbox_drain_loop
 from services.legajo.job_worker import start_import_job_drain_loop
@@ -59,9 +61,17 @@ except ImportError:
 # MIDDLEWARES
 # =============================================================================
 
+def _safe_request_path(path: str) -> str:
+    path = re.sub(r"(?i)(/sign/|/api/signature-requests/)[^/]+", r"\1[redacted]", path)
+    return re.sub(r"(?i)(?<=/)[a-f0-9]{64}(?=/|$)", "[redacted]", path)
+
+
 class DiagnosticLogoMiddleware(BaseHTTPMiddleware):
     """I-004 FIX: Sanitizes headers — strips cookies/authorization before logging."""
-    SENSITIVE_HEADERS = {"cookie", "authorization", "x-forwarded-for", "set-cookie"}
+    SENSITIVE_HEADERS = {
+        "cookie", "authorization", "x-forwarded-for", "set-cookie",
+        "x-session-token", "x-auth-token",
+    }
 
     async def dispatch(self, request: Request, call_next):
         is_org_info = "/api/admin/organization" in request.url.path
@@ -70,7 +80,7 @@ class DiagnosticLogoMiddleware(BaseHTTPMiddleware):
         if is_org_info or is_logo_upload:
             # I-004 FIX: Only log safe headers (strip cookies, auth tokens)
             safe_headers = {k: v for k, v in request.headers.items() if k.lower() not in self.SENSITIVE_HEADERS}
-            logger.info(f"DIAGNOSTIC: Request to {request.url.path}", extra={
+            logger.info(f"DIAGNOSTIC: Request to {_safe_request_path(request.url.path)}", extra={
                 "method": request.method,
                 "headers": safe_headers,
                 "client": request.client.host if request.client else "unknown"
@@ -199,7 +209,7 @@ app.add_middleware(
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    logger.info(f"REQ: {request.method} {request.url.path}")
+    logger.info(f"REQ: {request.method} {_safe_request_path(request.url.path)}")
     response = await call_next(request)
     if request.url.path in {"/ui", "/ui/", "/ui/index.html"}:
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
@@ -224,7 +234,7 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
                 if request.url.path not in self.CSRF_EXEMPT_PATHS:
                     xhr = request.headers.get("X-Requested-With")
                     if not xhr:
-                        logger.warning("csrf.blocked: %s %s", request.method, request.url.path)
+                        logger.warning("csrf.blocked: %s %s", request.method, _safe_request_path(request.url.path))
                         return JSONResponse(status_code=403, content={"detail": "csrf_protection_triggered"})
                     
                     # Double-submit Origin and Referer validation
@@ -322,7 +332,7 @@ async def health_check():
     return {"status": "alive", "version": app.version}
 
 @app.get("/metrics")
-async def metrics_export(request: Request):
+async def metrics_export(request: Request, user=Depends(require_admin)):
     """Operational metrics snapshot for local or private consumers."""
     client_host = request.client.host if request.client else ""
     if PRODUCTION and client_host not in {"127.0.0.1", "::1"}:
@@ -330,7 +340,7 @@ async def metrics_export(request: Request):
     return {"status": "ok", "metrics": metrics_registry.export_worker_snapshot()}
 
 @app.get("/api/admin/metrics")
-async def admin_metrics(request: Request):
+async def admin_metrics(request: Request, user=Depends(require_admin)):
     """Consolidated metrics report for admin consumers."""
     client_host = request.client.host if request.client else ""
     if PRODUCTION and client_host not in {"127.0.0.1", "::1"}:
@@ -341,7 +351,7 @@ async def admin_metrics(request: Request):
 _health_cache = {"data": None, "timestamp": 0}
 
 @app.get("/health/deep")
-async def deep_health_check(db: Session = Depends(get_db)):
+async def deep_health_check(db: Session = Depends(get_db), user=Depends(require_admin)):
     """Deep Readiness Probe + Metrics"""
     import time
     global _health_cache
@@ -540,10 +550,14 @@ else:
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    logger.error(f"validation_error: {request.method} {request.url.path} - {exc.errors()}")
+    errors = [
+        {"loc": error.get("loc"), "type": error.get("type")}
+        for error in exc.errors()
+    ]
+    logger.error("validation_error: %s %s - %s", request.method, _safe_request_path(request.url.path), errors)
     return JSONResponse(
         status_code=status.HTTP_400_BAD_REQUEST,
-        content={"detail": exc.errors()}
+        content={"detail": errors}
     )
 
 @app.exception_handler(HTTPException)
@@ -607,12 +621,12 @@ async def db_down_handler(request: Request, exc: OperationalError):
 
 @app.exception_handler(SQLAlchemyError)
 async def db_generic_handler(request: Request, exc: SQLAlchemyError):
-    logger.exception("database_error", extra={"path": request.url.path})
+    logger.exception("database_error", extra={"path": _safe_request_path(request.url.path)})
     return JSONResponse(status_code=503, content={"detail": "database_error"})
 
 @app.exception_handler(EmailSendFailedError)
 async def email_send_failed_handler(request: Request, exc: EmailSendFailedError):
-    logger.error("email_send_failed_endpoint", extra={"path": request.url.path, "code": exc.code})
+    logger.error("email_send_failed_endpoint", extra={"path": _safe_request_path(request.url.path), "code": exc.code})
     return JSONResponse(
         status_code=status.HTTP_400_BAD_REQUEST,
         content={"detail": "Error en el servicio de notificaciones"}
@@ -620,7 +634,7 @@ async def email_send_failed_handler(request: Request, exc: EmailSendFailedError)
 
 @app.exception_handler(Exception)
 async def global_handler(request: Request, exc: Exception):
-    logger.exception("unhandled_error", extra={"path": request.url.path})
+    logger.exception("unhandled_error", extra={"path": _safe_request_path(request.url.path)})
     return JSONResponse(status_code=500, content={"detail": "internal_error"})
 
 

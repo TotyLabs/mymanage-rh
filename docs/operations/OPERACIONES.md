@@ -15,7 +15,7 @@ Este documento define tareas operativas para mantener MyManageRH estable, audita
 
 ## 3. Tareas diarias
 
-- Revisar `/health` y `/health/deep`.
+- Revisar `/health`; consultar `/health/deep` con una sesión de administrador.
 - Revisar errores de aplicación y firma.
 - Revisar `webhook_outbox` con estado `pending` y `dead_letter`.
 - Revisar recibos con `processing_signature=true` fuera de ventana normal.

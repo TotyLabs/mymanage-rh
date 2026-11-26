@@ -99,6 +99,9 @@ async def download_document(
         
         if not file_path or not os.path.exists(file_path):
             raise HTTPException(404, "documento_no_encontrado")
+        with open(file_path, "rb") as document_file:
+            if document_file.read(5) != b"%PDF-":
+                raise HTTPException(415, "documento_no_es_pdf")
             
         return FileResponse(
             file_path,
@@ -168,6 +171,8 @@ async def preview_document(
     except DocumentIntegrityError as e:
         logger.critical(f"INTEGRITY_FAILURE_DURING_CLIENT_PREVIEW: {str(e)}")
         raise HTTPException(status_code=500, detail="fallo_de_integridad_detectado_contacte_soporte")
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"preview_failed: {str(e)}")
         raise HTTPException(500, "error_interno_en_previsualizacion")
@@ -180,7 +185,10 @@ async def archive_document(
 ):
     """Moves document to ARCHIVED state."""
     try:
-        DocumentService.update_status(db, document_id, str(user["organization_id"]), "ARCHIVED")
+        DocumentService.update_status(
+            db, document_id, str(user["organization_id"]), "ARCHIVED",
+            actor_id=str(user["id"]), actor_type=str(user["role"]),
+        )
         return {"status": "success", "message": "document_archived"}
     except Exception as e:
         raise HTTPException(400, str(e))
@@ -193,7 +201,10 @@ async def restore_document(
 ):
     """Moves document back to ACTIVE state."""
     try:
-        DocumentService.update_status(db, document_id, str(user["organization_id"]), "ACTIVE")
+        DocumentService.update_status(
+            db, document_id, str(user["organization_id"]), "ACTIVE",
+            actor_id=str(user["id"]), actor_type=str(user["role"]),
+        )
         return {"status": "success", "message": "document_restored"}
     except Exception as e:
         raise HTTPException(400, str(e))
@@ -206,7 +217,10 @@ async def delete_document(
 ):
     """Soft deletes document (DELETED state)."""
     try:
-        DocumentService.update_status(db, document_id, str(user["organization_id"]), "DELETED")
+        DocumentService.update_status(
+            db, document_id, str(user["organization_id"]), "DELETED",
+            actor_id=str(user["id"]), actor_type=str(user["role"]),
+        )
         return {"status": "success", "message": "document_deleted"}
     except Exception as e:
         raise HTTPException(400, str(e))

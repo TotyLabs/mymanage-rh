@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
-from payroll_core import get_db, require_auth, logger
+from payroll_core import get_db, require_admin, logger
 from models import ImportJob, ImportJobRow, ImportJobStatus, ImportMode
 from services.legajo.import_service import ImportService
 from services.legajo.exporters import ExporterFactory
@@ -75,15 +75,15 @@ async def preview_legajo(
     file: UploadFile = File(...),
     mode: str = Query("merge", regex="^(merge|replace)$"),
     db: Session = Depends(get_db),
-    auth = Depends(require_auth)
+    auth = Depends(require_admin)
 ):
     """Step 1: Upload file, validate security, and generate Preview snapshot."""
     # 1. Security: Size Validation
     # NOTE: file.size might be None in some versions of Starlette/FastAPI, 
     # we read a bit to check if it's too large if size is missing.
-    content = await file.read()
+    content = await file.read(MAX_FILE_SIZE + 1)
     if len(content) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=413, detail="El archivo excede el lÃ­mite de 5MB.")
+        raise HTTPException(status_code=413, detail="El archivo excede el límite de 20MB.")
 
     # 2. Security: MIME Validation
     if file.content_type not in ALLOWED_MIME_TYPES:
@@ -118,13 +118,13 @@ async def preview_legajo(
 
 
 @router.get("/import/jobs", response_model=List[ImportJobSummary])
-def list_import_jobs(limit: int = 10, db: Session = Depends(get_db), auth = Depends(require_auth)):
+def list_import_jobs(limit: int = 10, db: Session = Depends(get_db), auth = Depends(require_admin)):
     org_id = auth["organization_id"]
     return db.query(ImportJob).filter(ImportJob.organization_id == org_id).order_by(ImportJob.created_at.desc()).limit(limit).all()
 
 
 @router.get("/import/jobs/{job_id}", response_model=ImportJobSummary)
-def get_job_status(job_id: str, db: Session = Depends(get_db), auth = Depends(require_auth)):
+def get_job_status(job_id: str, db: Session = Depends(get_db), auth = Depends(require_admin)):
     org_id = auth["organization_id"]
     job = db.query(ImportJob).filter(ImportJob.id == job_id, ImportJob.organization_id == org_id).first()
     if not job: raise HTTPException(status_code=404, detail="job_not_found")
@@ -138,7 +138,7 @@ def get_job_rows(
     page_size: int = Query(50, ge=1, le=100),
     status_filter: Optional[str] = None,
     db: Session = Depends(get_db),
-    auth = Depends(require_auth)
+    auth = Depends(require_admin)
 ):
     org_id = auth["organization_id"]
     job_exists = db.query(ImportJob).filter(ImportJob.id == job_id, ImportJob.organization_id == org_id).count()
@@ -153,7 +153,7 @@ def get_job_rows(
 def execute_import(
     body: ExecuteRequest,
     db: Session = Depends(get_db),
-    auth: dict = Depends(require_auth)
+    auth: dict = Depends(require_admin)
 ):
     """Encola un job de importación para procesamiento en segundo plano."""
     if body.selected_rows is not None and not body.selected_rows:
@@ -194,9 +194,16 @@ def execute_import(
 def preview_execution(
     body: ExecuteRequest,
     db: Session = Depends(get_db),
-    auth: dict = Depends(require_auth)
+    auth: dict = Depends(require_admin)
 ):
     """Returns the planned impact summary for a specific subset of rows."""
+    job = db.query(ImportJob).filter(
+        ImportJob.id == body.job_id,
+        ImportJob.organization_id == auth["organization_id"],
+    ).first()
+    if not job:
+        raise HTTPException(404, "job_not_found")
+
     service = ImportService(db)
     try:
         summary = service.get_execution_summary(
@@ -214,7 +221,7 @@ def export_legajo(
     format: str = Query("csv", regex="^(csv|xlsx|txt|isis_txt|isis_xlsx)$"), 
     debug: bool = Query(False),
     db: Session = Depends(get_db), 
-    auth = Depends(require_auth)
+    auth = Depends(require_admin)
 ):
     """Downloads the entire legajo database for the organization."""
     org_id = auth["organization_id"]

@@ -1,7 +1,9 @@
 ﻿import os
 from sqlalchemy import create_engine, text
 
-DATABASE_URL = "postgresql://postgres:RAABFC2026@localhost:5432/payroll_db"
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL no definida")
 engine = create_engine(DATABASE_URL)
 
 with engine.connect() as conn:

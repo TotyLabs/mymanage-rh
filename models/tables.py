@@ -78,6 +78,7 @@ class User(Base):
     tos_accepted = Column(Boolean, nullable=False, server_default=text("false"))
     tos_accepted_at = Column(TIMESTAMP(timezone=True))
     tos_version = Column(String(20))
+    tos_content_sha256 = Column(String(64))
     tos_accept_ip = Column(INET)
 
     is_deleted = Column(Boolean, nullable=False, server_default=sa.text("false"))

@@ -12,12 +12,13 @@ import json
 import hashlib
 from pathlib import Path
 from typing import Optional, Dict, Any, Tuple
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import httpx
 from cryptography.x509 import ocsp
 from cryptography.x509.oid import ExtensionOID, AuthorityInformationAccessOID
 from cryptography import x509 as crypto_x509
 from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 import config
 
@@ -31,8 +32,7 @@ logger = logging.getLogger("dircom.payroll")
 _global_timestamper = None
 _cached_validation_context = None
 _cached_root_cert = None
-_cached_cert_status = None
-_cached_cert_time = 0.0
+_cached_crl_version = None
 
 def get_timestamper() -> HTTPTimeStamper:
     """
@@ -50,11 +50,17 @@ def get_timestamper() -> HTTPTimeStamper:
 
 def get_validation_context_and_root():
     """
-    Caches the validation context and the root certificate.
-    Avoids expensive synchronous disk reads and ASN.1 parsing on every signature request.
+    Caches the validation context until the local CRL file changes.
     """
-    global _cached_validation_context, _cached_root_cert
-    if _cached_validation_context is None:
+    global _cached_validation_context, _cached_root_cert, _cached_crl_version
+    crl_path = Path(config.X509_CRL_PATH)
+    try:
+        stat = crl_path.stat()
+        crl_version = (stat.st_mtime_ns, stat.st_size)
+    except FileNotFoundError:
+        crl_version = None
+
+    if _cached_validation_context is None or crl_version != _cached_crl_version:
         root_ca_path = Path(config.ROOT_CA_PATH)
         if root_ca_path.exists():
             try:
@@ -66,7 +72,6 @@ def get_validation_context_and_root():
                 root_cert = asn1_x509.Certificate.load(root_der)
                 _cached_root_cert = cert_crypt
                 
-                crl_path = Path(config.X509_CRL_PATH)
                 crls = []
                 if crl_path.exists():
                     from asn1crypto import crl as asn1_crl
@@ -79,30 +84,19 @@ def get_validation_context_and_root():
                     crls=crls,
                     revocation_mode="hard-fail" if getattr(config, "STRICT_REVOCATION_CHECK", False) else "soft-fail",
                 )
+                _cached_crl_version = crl_version
             except Exception as e:
                 logger.warning(f"LTV_CONTEXT_INIT_ERROR: {e}")
     return _cached_validation_context, _cached_root_cert
 
 
-def get_cached_certificate_status(cert: crypto_x509.Certificate, root_cert: crypto_x509.Certificate):
-    """
-    Caches the revocation status (OCSP/CRL) of the static signing certificate.
-    Since the server certificate is static, checking its revocation status over the
-    network on every signature is redundant and extremely slow (adds seconds of network delay).
-    The status is cached for 1 hour, with a transparent fallback to cache if the CA is down.
-    """
-    global _cached_cert_status, _cached_cert_time
-    now = time.time()
-    if _cached_cert_status is None or (now - _cached_cert_time) > 3600.0:
-        try:
-            val_status, v_method, v_detail = validate_certificate_status(cert, root_cert)
-            _cached_cert_status = (val_status, v_method, v_detail)
-            _cached_cert_time = now
-        except Exception as e:
-            logger.warning(f"Failed to fetch fresh cert revocation status: {e}. Reusing cache fallback.")
-            if _cached_cert_status is None:
-                return "unknown", "NONE", "unknown"
-    return _cached_cert_status
+def get_current_certificate_status(cert: crypto_x509.Certificate, root_cert: crypto_x509.Certificate):
+    """Fetch current revocation status; stale cached-good results are unsafe."""
+    try:
+        return validate_certificate_status(cert, root_cert)
+    except Exception as e:
+        logger.warning(f"Failed to fetch fresh cert revocation status: {e}")
+        return "unknown", "NONE", "unknown"
 
 
 def hash_identity(identity_dict: Dict[str, Any]) -> str:
@@ -179,13 +173,35 @@ def check_ocsp(cert: crypto_x509.Certificate, issuer_cert: crypto_x509.Certifica
         logger.warning(f"OCSP_CHECK_FAILED: {e}")
     return "unknown"
 
-def check_crl(cert: crypto_x509.Certificate, crl_url: str):
+def check_crl(
+    cert: crypto_x509.Certificate,
+    issuer_cert: crypto_x509.Certificate,
+    crl_url: str,
+):
     if not crl_url: return "unknown"
     try:
         with httpx.Client(timeout=3.0) as client:
             resp = client.get(crl_url)
             if resp.status_code == 200:
                 crl = crypto_x509.load_der_x509_crl(resp.content)
+                now = datetime.now(timezone.utc)
+                if (
+                    cert.issuer != issuer_cert.subject
+                    or crl.issuer != issuer_cert.subject
+                    or crl.next_update_utc is None
+                    or crl.next_update_utc <= now
+                    or crl.last_update_utc > now + timedelta(minutes=5)
+                ):
+                    return "unknown"
+                issuer_public_key = issuer_cert.public_key()
+                if not isinstance(issuer_public_key, rsa.RSAPublicKey):
+                    return "unknown"
+                issuer_public_key.verify(
+                    crl.signature,
+                    crl.tbs_certlist_bytes,
+                    padding.PKCS1v15(),
+                    crl.signature_hash_algorithm,
+                )
                 revoked = crl.get_revoked_certificate_by_serial_number(cert.serial_number)
                 return "revoked" if revoked else "valid"
     except Exception as e:
@@ -203,7 +219,7 @@ def validate_certificate_status(cert: crypto_x509.Certificate, issuer_cert: cryp
             
     crl_res = "unknown"
     if crl_url:
-        crl_res = check_crl(cert, crl_url)
+        crl_res = check_crl(cert, issuer_cert, crl_url)
         if crl_res == "revoked":
             return "revoked", "CRL", crl_res
         if crl_res == "valid":
@@ -276,8 +292,15 @@ def sign_pdf(
 
     logger.info(f"x509.using_p12: {p12_path}")
     temp_path = Path(input_path).parent / f"signed_{uuid.uuid4()}.pdf"
-    
+    revocation_guard = None
+
     try:
+        cert_info = get_certificate_info(p12_path, p12_password)
+        if not cert_info["cert_obj"]:
+            raise RuntimeError("signing_certificate_unavailable")
+        from services.pki_service import acquire_signing_certificate_guard
+        revocation_guard = acquire_signing_certificate_guard(cert_info["cert_obj"])
+
         # 1. Prepare Signer
         if getattr(config, "HSM_ENABLED", False):
             from pyhanko.sign.pkcs11 import open_pkcs11_session, PKCS11Signer
@@ -398,10 +421,11 @@ def sign_pdf(
         
         final_ltv = "EMBEDDED"
         final_tsa = "SUCCESS"
+        revocation_guard.rollback()
+        revocation_guard.close()
+        revocation_guard = None
         
         # 4. Result Payload
-        cert_info = get_certificate_info(p12_path, p12_password)
-        
         # Phase 7: Validation Status (AIA/CDP) with Cache Reusability
         val_status = "unknown"
         ocsp_final = "unknown"
@@ -410,7 +434,7 @@ def sign_pdf(
         
         try:
             if cert_info["cert_obj"] and root_cert:
-                val_status, v_method, v_detail = get_cached_certificate_status(cert_info["cert_obj"], root_cert)
+                val_status, v_method, v_detail = get_current_certificate_status(cert_info["cert_obj"], root_cert)
                 if v_method == "OCSP": ocsp_final = v_detail
                 if v_method == "CRL": crl_final = v_detail
         except Exception as ve:
@@ -448,6 +472,10 @@ def sign_pdf(
             try: temp_path.unlink()
             except: pass
         return {"status": "failed", "error": str(e)}
+    finally:
+        if revocation_guard is not None:
+            revocation_guard.rollback()
+            revocation_guard.close()
 
 def is_pdf_digitally_signed(pdf_path: str) -> bool:
     try:

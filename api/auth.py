@@ -32,6 +32,7 @@ from services.verification_service import VerificationService
 from services.email_service import EmailService
 from services.sms_service import SmsService
 from metrics.registry import metrics_registry
+import config
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -146,9 +147,10 @@ async def login_empresa(
 
     # Buscar la clave en registration_keys
     key_record = db.execute(text("""
-        SELECT id, is_active, is_revoked, used_by_org_id 
+        SELECT id, is_active, is_revoked, used_by_org_id, expires_at, max_uses, current_uses
         FROM registration_keys 
         WHERE key_hash = :hash
+        FOR UPDATE
     """), {"hash": clave_hash}).fetchone()
 
     if not key_record or not key_record.is_active or key_record.is_revoked:
@@ -158,7 +160,13 @@ async def login_empresa(
         )
         metrics_registry.record_auth(success=False, rate_limit=False, token_invalid=True)
         # Prevención de ataques de tiempo
-        import time; time.sleep(0.5)
+        import asyncio
+        await asyncio.sleep(0.5)
+        raise HTTPException(401, "invalid_credentials")
+
+    if key_record.expires_at and key_record.expires_at <= utc_now():
+        raise HTTPException(401, "invalid_credentials")
+    if key_record.max_uses != -1 and key_record.current_uses >= key_record.max_uses:
         raise HTTPException(401, "invalid_credentials")
 
     org_id = key_record.used_by_org_id
@@ -181,6 +189,13 @@ async def login_empresa(
     user_id = str(user.id)
 
     with safe_transaction(db):
+        if key_record.max_uses != -1:
+            db.execute(text("""
+                UPDATE registration_keys
+                SET current_uses = current_uses + 1, used_at = NOW()
+                WHERE id = :id
+            """), {"id": key_record.id})
+
         # 1. Invalidate previous sessions
         purge_user_sessions(db, user_id)
         
@@ -238,43 +253,21 @@ async def register_employee(
     norm_cuil = normalize_cuil(body.cuil)
     clean_name = normalize_full_name(body.full_name)
 
-    # --- RESOLUCIÓN DE ORGANIZATION_ID (Opcional) ---
     target_org_id = body.organization_id
-    
+    if body.invite_token:
+        token_match = db.execute(text("""
+            SELECT organization_id FROM employees
+            WHERE invite_token = :token AND dni = :dni
+              AND status = 'pre_registered' AND is_deleted = false
+              AND invite_token_expires_at > :now
+        """), {"token": body.invite_token, "dni": clean_dni, "now": utc_now()}).fetchone()
+        if not token_match:
+            raise HTTPException(403, "invitacion_invalida_o_expirada")
+        if target_org_id and str(target_org_id) != str(token_match.organization_id):
+            raise HTTPException(403, "invitacion_invalida_o_expirada")
+        target_org_id = str(token_match.organization_id)
     if not target_org_id:
-        # Intento 1: Disambiguación por invite_token si existe
-        if body.invite_token:
-            token_match = db.execute(text("""
-                SELECT organization_id FROM employees 
-                WHERE invite_token = :token AND dni = :dni AND is_deleted = false
-            """), {"token": body.invite_token, "dni": clean_dni}).fetchone()
-            if token_match:
-                target_org_id = token_match.organization_id
-
-        # Intento 2: Auto-match por DNI + CUIL (desambiguación fuerte)
-        if not target_org_id:
-            # Seleccionamos también created_at para desempatar silenciosamente
-            matches = db.execute(text("""
-                SELECT e.organization_id, o.name as organization_name, e.created_at
-                FROM employees e
-                JOIN organizations o ON o.id = e.organization_id
-                WHERE e.dni = :dni AND (e.cuil = :cuil OR e.cuil IS NULL)
-                  AND e.status = 'pre_registered' AND e.is_deleted = false
-                ORDER BY e.created_at DESC
-            """), {"dni": clean_dni, "cuil": norm_cuil}).fetchall()
-            
-            if len(matches) >= 1:
-                # AUTO-PURGE: Seleccionamos el más reciente sin preguntar al usuario
-                target_org_id = matches[0].organization_id
-            else:
-                active_match = db.execute(text("""
-                    SELECT 1 FROM employees
-                    WHERE dni = :dni AND status = 'active' AND is_deleted = false
-                    LIMIT 1
-                """), {"dni": clean_dni}).fetchone()
-                if active_match:
-                    raise HTTPException(403, "dni_ya_activo")
-                raise HTTPException(403, "dni_no_encontrado")
+        raise HTTPException(403, "organizacion_requerida")
 
     # --- FLUJO CORE (Sin modificaciones) ---
     
@@ -284,7 +277,8 @@ async def register_employee(
             SELECT id, organization_id, status, email as pre_email
             FROM employees
             WHERE invite_token = :token AND dni = :dni AND organization_id = :org_id
-              AND invite_token_expires_at > :now AND is_deleted = false
+              AND status = 'pre_registered' AND invite_token_expires_at > :now AND is_deleted = false
+            FOR UPDATE
         """), {"token": body.invite_token, "dni": clean_dni, "org_id": target_org_id, "now": utc_now()}).fetchone()
     else:
         emp = db.execute(text("""
@@ -292,6 +286,7 @@ async def register_employee(
             FROM employees
             WHERE dni = :dni AND organization_id = :org_id
               AND status = 'pre_registered' AND is_deleted = false
+            FOR UPDATE
         """), {"dni": clean_dni, "org_id": target_org_id}).fetchone()
 
     if not emp:
@@ -299,6 +294,10 @@ async def register_employee(
 
     # Create a synthetic email if none is provided
     provided_email = body.email.strip() if isinstance(body.email, str) and body.email.strip() else None
+    if not body.invite_token and not emp.pre_email:
+        raise HTTPException(403, "email_previamente_registrado_requerido")
+    if emp.pre_email and (not provided_email or provided_email.lower() != emp.pre_email.strip().lower()):
+        raise HTTPException(403, "email_no_coincide_con_invitacion")
     final_email = provided_email if provided_email else f"{clean_dni}@sin-correo.local"
 
     if db.execute(text("SELECT 1 FROM users WHERE email = :e AND organization_id = :org_id"),
@@ -446,31 +445,24 @@ async def register_lightweight(
     norm_cuil = normalize_cuil(body.cuil)
     clean_name = normalize_full_name(body.full_name)
 
-    # 1. Check if employee already exists in org
+    # 1. Match a pre-registered employee and preserve the contact on file.
     emp = db.execute(text("""
-        SELECT id, organization_id FROM employees 
-        WHERE organization_id = :oid AND (dni = :dni OR cuil = :cuil) AND is_deleted = false
-    """), {"oid": body.organization_id, "dni": clean_dni, "cuil": norm_cuil}).fetchone()
+        SELECT id, organization_id, email FROM employees
+        WHERE organization_id = :oid AND dni = :dni
+          AND (cuil = :cuil OR cuil IS NULL)
+          AND status = 'pre_registered' AND is_deleted = false
+        FOR UPDATE
+    """), {
+        "oid": body.organization_id, "dni": clean_dni, "cuil": norm_cuil,
+    }).fetchone()
+    if not emp:
+        raise HTTPException(403, "empleado_preinscripto_no_encontrado")
+    if not emp.email or str(emp.email).strip().lower() != str(body.email).strip().lower():
+        raise HTTPException(403, "email_no_coincide_con_invitacion")
 
     try:
         with safe_transaction(db):
-            if not emp:
-                # Create minimal employee record
-                name_parts = clean_name.split(None, 1)
-                fname = name_parts[0]
-                lname = name_parts[1] if len(name_parts) > 1 else ""
-                
-                emp_res = db.execute(text("""
-                    INSERT INTO employees (organization_id, first_name, last_name, dni, cuil, status)
-                    VALUES (:oid, :fn, :ln, :dni, :cuil, 'pre_registered')
-                    RETURNING id
-                """), {
-                    "oid": body.organization_id, "fn": fname, "ln": lname, 
-                    "dni": clean_dni, "cuil": norm_cuil
-                })
-                emp_id = emp_res.fetchone().id
-            else:
-                emp_id = emp.id
+            emp_id = emp.id
 
             # 2. Check if user already exists
             if db.execute(text("SELECT 1 FROM users WHERE email = :e AND organization_id = :oid"),
@@ -562,37 +554,26 @@ async def login(
     if not identifier:
         raise HTTPException(400, "identificador_requerido")
 
-    row = db.execute(text("""
+    matching_rows = db.execute(text("""
         SELECT u.id, u.email, u.password_hash, u.role, u.is_active,
-               u.organization_id, u.employee_id, u.full_name, u.user_status,
-               u.failed_login_attempts, u.locked_until
+               u.organization_id, u.employee_id, u.full_name, u.user_status
         FROM users u
         LEFT JOIN employees e ON u.employee_id = e.id
-        WHERE u.email = :identifier OR e.dni = :identifier OR e.phone = :identifier
-    """), {"identifier": identifier}).fetchone()
+        WHERE u.is_deleted = false
+          AND (e.id IS NULL OR e.is_deleted = false)
+          AND (LOWER(TRIM(u.email)) = LOWER(TRIM(:identifier))
+               OR e.dni = :identifier OR e.phone = :identifier)
+    """), {"identifier": identifier}).fetchall()
 
-    if not row:
+    if not matching_rows:
         metrics_registry.record_auth(success=False, rate_limit=False, token_invalid=False)
         raise HTTPException(401, "credenciales_invalidas")
-
-    from datetime import datetime, timezone, timedelta
-    now = datetime.now(timezone.utc)
-    
-    if row.locked_until and row.locked_until.replace(tzinfo=timezone.utc) > now:
-        metrics_registry.record_auth(success=False, rate_limit=True, token_invalid=False)
-        raise HTTPException(403, "cuenta_bloqueada_temporalmente_por_multiples_intentos")
+    if len(matching_rows) != 1:
+        metrics_registry.record_auth(success=False, rate_limit=False, token_invalid=False)
+        raise HTTPException(409, "identificador_ambiguo_seleccione_email_unico")
+    row = matching_rows[0]
 
     if not verify_password(body.password, row.password_hash):
-        with safe_transaction(db):
-            attempts = (row.failed_login_attempts or 0) + 1
-            locked_until = now + timedelta(minutes=15) if attempts >= 5 else None
-            db.execute(text("""
-                UPDATE users SET failed_login_attempts = :attempts, locked_until = :locked_until
-                WHERE id = :id
-            """), {"attempts": attempts, "locked_until": locked_until, "id": row.id})
-            
-            if attempts >= 5:
-                logger.warning(f"auth.brute_force_lockout: user={row.id} ip={get_real_ip(request)}")
         metrics_registry.record_auth(success=False, rate_limit=False, token_invalid=False)
         raise HTTPException(401, "credenciales_invalidas")
 
@@ -604,7 +585,6 @@ async def login(
         raise HTTPException(403, "cuenta_no_verificada")
 
     with safe_transaction(db):
-        db.execute(text("UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE id = :id"), {"id": row.id})
         db.execute(text("DELETE FROM user_sessions WHERE user_id = :uid"), {"uid": str(row.id)})
         db.execute(text("""
             UPDATE users SET last_login = :now WHERE id = :id
@@ -681,6 +661,7 @@ async def get_me(user=Depends(require_auth)):
 
 class AcceptTOSRequest(BaseModel):
     tos_version: str
+    tos_content_sha256: str
 
 @router.post("/accept-tos")
 async def accept_tos(
@@ -692,6 +673,13 @@ async def accept_tos(
     """
     Persists TOS acceptance for the authenticated user.
     """
+    if body.tos_version != config.TOS_VERSION:
+        raise HTTPException(409, "tos_version_outdated")
+    if not re.fullmatch(r"[a-f0-9]{64}", body.tos_content_sha256):
+        raise HTTPException(422, "invalid_tos_content_hash")
+    if body.tos_content_sha256 != config.TOS_CONTENT_SHA256:
+        raise HTTPException(409, "tos_content_outdated")
+
     try:
         with safe_transaction(db):
             db.execute(text("""
@@ -699,15 +687,20 @@ async def accept_tos(
                 SET tos_accepted = true, 
                     tos_accepted_at = :now, 
                     tos_version = :v,
+                    tos_content_sha256 = :content_sha256,
                     tos_accept_ip = :ip
                 WHERE id = :uid
             """), {
                 "now": utc_now(),
-                "v": body.tos_version,
+                "v": config.TOS_VERSION,
+                "content_sha256": config.TOS_CONTENT_SHA256,
                 "ip": get_real_ip(request),
                 "uid": user["id"]
             })
-            audit(db, user["organization_id"], user["role"], user["id"], "TOS_ACCEPTED", user["id"], {"version": body.tos_version})
+            audit(db, user["organization_id"], user["role"], user["id"], "TOS_ACCEPTED", user["id"], {
+                "version": config.TOS_VERSION,
+                "content_sha256": config.TOS_CONTENT_SHA256,
+            })
         return {"status": "success"}
     except Exception as e:
         logger.error(f"auth.accept_tos_failed: {e}")

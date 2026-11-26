@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, B
 from sqlalchemy.orm import Session
 from typing import Dict, Any, Optional
 
+import config
 from payroll_core import get_db, require_admin, logger
 from services.receipt_service import process_payroll_batch
 from services.document_service import DocumentService
@@ -53,9 +54,13 @@ async def upload_batch(
 
     try:
         # Read file bytes
-        content = await pdf.read()
+        content = await pdf.read(config.MAX_FILE_SIZE + 1)
         if not content:
             raise HTTPException(400, "empty_file")
+        if len(content) > config.MAX_FILE_SIZE:
+            raise HTTPException(413, "file_too_large")
+        if doc_type == "UNEMPLOYMENT" and not content.startswith(b"%PDF-"):
+            raise HTTPException(415, "unemployment_document_must_be_pdf")
 
         # --- NEW: RUN PDF OPTIMIZATION VIA file_processing PIPELINE ---
         from file_processing.dispatcher import process_file

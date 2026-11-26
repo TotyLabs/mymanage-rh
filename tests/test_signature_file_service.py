@@ -130,3 +130,35 @@ def test_signed_pdf_encryption_metadata_is_persisted(monkeypatch, tmp_path):
         "signed_receipt_pdf",
         "signature_evidence_image",
     ]
+
+
+def test_signed_pdf_encryption_supports_a_document_specific_purpose(monkeypatch, tmp_path):
+    signed_pdf = tmp_path / "signed.pdf"
+    signature_image = tmp_path / "signature.png"
+    signed_pdf.write_bytes(b"%PDF-test")
+    signature_image.write_bytes(b"image")
+    purposes = []
+
+    class FakeEncryptionService:
+        def encrypt_file_in_place(self, file_path, **kwargs):
+            purposes.append(kwargs["purpose"])
+            return {"purpose": kwargs["purpose"], "path": str(file_path)}
+
+    monkeypatch.setattr(signature_files, "get_encryption_service", lambda: FakeEncryptionService())
+    monkeypatch.setattr(signature_files.config, "APP_ENCRYPTION_ENABLED", True)
+
+    signature_files.encrypt_signed_pdf_result(
+        object(),
+        {
+            "signed_pdf_path": signed_pdf,
+            "sig_image_path": signature_image,
+            "new_pdf_sha256": "pdf-hash",
+            "sig_image_sha256": "image-hash",
+        },
+        organization_id="org-id",
+        actor_id="admin-id",
+        actor_type="admin",
+        signed_pdf_purpose="labor_model_signed_pdf",
+    )
+
+    assert purposes == ["labor_model_signed_pdf", "signature_evidence_image"]

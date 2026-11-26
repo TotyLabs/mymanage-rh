@@ -46,7 +46,8 @@ export const LABELS = {
   processed: "Procesado"
 };
 
-export const TOS_VERSION = "2026.09.27";
+export const TOS_VERSION = "1.0";
+export const TOS_CONTENT_SHA256 = "f415a29f2744679779a234f30048be277d62c17681549f2291ff1e12622bebd6";
 
 export const ROUTES = {
   // Common

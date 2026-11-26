@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""
-Skip OTP verification for ZEDIL S.A. users - set user_status to 'active'.
-
-This changes user_status from 'pending_verification' to 'active' so they can
-login without needing to enter an OTP code.
-"""
+"""Report pending ZEDIL accounts; OTP verification cannot be bypassed."""
 
 import argparse
 import json
@@ -34,6 +29,8 @@ def load_env() -> None:
 
 
 def skip_otp_verification(execute: bool = False) -> Dict[str, object]:
+    if execute:
+        raise RuntimeError("OTP bypass is disabled; users must complete the normal verification flow.")
     load_env()
     db_url = os.getenv("DATABASE_URL")
     if not db_url:
@@ -87,29 +84,6 @@ def skip_otp_verification(execute: bool = False) -> Dict[str, object]:
             "action": "ready",
         })
         
-        # Execute changes if requested
-        if execute:
-            try:
-                with engine.connect() as conn:
-                    conn.execute(
-                        text("""
-                            update users
-                            set user_status = 'active', is_verified = true
-                            where id = :user_id
-                        """),
-                        {"user_id": user_id},
-                    )
-                    conn.commit()
-                    
-                    summary["activated"] += 1
-                    rows[-1]["action"] = "completed"
-                    rows[-1]["new_status"] = "active"
-                    
-            except Exception as exc:
-                error_msg = str(exc)[:100]
-                summary["errors"].append({"user_id": user_id, "error": error_msg})
-                rows[-1]["action"] = "error"
-    
     return {
         "summary": summary,
         "rows": rows,
@@ -118,12 +92,12 @@ def skip_otp_verification(execute: bool = False) -> Dict[str, object]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Skip OTP verification for ZEDIL users - set user_status to active"
+        description="Report pending ZEDIL users; OTP bypass is disabled"
     )
     parser.add_argument(
         "--execute",
         action="store_true",
-        help="Skip OTP verification and activate users",
+        help="Deprecated and rejected; OTP verification is mandatory",
     )
     parser.add_argument(
         "--json-out",

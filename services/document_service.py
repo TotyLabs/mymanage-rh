@@ -11,6 +11,7 @@ from sqlalchemy import text
 import config
 from payroll_core import (
     ALLOWED_STORAGE_DIR, 
+    audit,
     safe_transaction, 
     safe_write_file,
     utc_now
@@ -275,20 +276,54 @@ class DocumentService:
         return file_path, row.file_name
 
     @staticmethod
-    def update_status(db: Session, document_id: str, organization_id: str, new_status: str):
+    def update_status(
+        db: Session,
+        document_id: str,
+        organization_id: str,
+        new_status: str,
+        actor_id: str = None,
+        actor_type: str = "system",
+    ):
         """Transitions document lifecycle state."""
         with safe_transaction(db):
+            row = db.execute(text("""
+                SELECT status
+                FROM company_documents
+                WHERE id = :id AND organization_id = :org
+                FOR UPDATE
+            """), {
+                "id": document_id,
+                "org": organization_id,
+            }).fetchone()
+            if not row:
+                raise Exception("Document not found or access denied")
+
+            old_status = row.status
+            normalized_status = new_status.upper()
             result = db.execute(text("""
                 UPDATE company_documents 
                 SET status = :status, 
                     updated_at = :now
                 WHERE id = :id AND organization_id = :org
             """), {
-                "status": new_status.upper(),
+                "status": normalized_status,
                 "id": document_id,
                 "org": organization_id,
                 "now": utc_now()
             })
             if result.rowcount == 0:
                 raise Exception("Document not found or access denied")
+            if old_status != normalized_status:
+                audit(
+                    db,
+                    organization_id,
+                    actor_type,
+                    actor_id,
+                    "COMPANY_DOCUMENT_STATUS_CHANGED",
+                    document_id,
+                    {
+                        "status_before": old_status,
+                        "status_after": normalized_status,
+                    },
+                )
         logger.info(f"document.status_changed: id={document_id} status={new_status}")

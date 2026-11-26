@@ -243,8 +243,8 @@ async function loadNotifications() {
             
             const date = new Date(n.created_at).toLocaleString();
             const directionLabel = n.direction === 'inbound' ? 
-                `<span class="badge badge-info mr-8">RECIBIDO</span> De: <strong>${n.sender_name}</strong>` : 
-                `<span class="badge badge-success mr-8">ENVIADO</span> Para: <strong>${n.recipient_name}</strong>`;
+                `<span class="badge badge-info mr-8">RECIBIDO</span> De: <strong>${escapeHtml(n.sender_name)}</strong>` :
+                `<span class="badge badge-success mr-8">ENVIADO</span> Para: <strong>${escapeHtml(n.recipient_name)}</strong>`;
 
             item.innerHTML = `
                 <div class="flex-1" onclick="markAsRead('${n.id}')">
@@ -252,10 +252,10 @@ async function loadNotifications() {
                         ${n.is_read ? '' : '<span class="unread-dot"></span>'}
                         ${directionLabel}
                     </div>
-                    <div class="text-slate-700 mb-8">${n.message}</div>
+                    <div class="text-slate-700 mb-8">${escapeHtml(n.message)}</div>
                     <div class="notification-meta">
                         ${date} 
-                        ${n.has_file ? `| <a href="/api/notifications/${n.id}/file" target="_blank" class="text-brand-600 font-medium">📎 Ver adjunto</a>` : ''}
+                        ${n.has_file ? `| <a href="/api/notifications/${n.id}/file" target="_blank" class="text-brand-600 font-medium">📎 Descargar adjunto</a>` : ''}
                     </div>
                 </div>
                 <div class="notification-actions">
@@ -309,3 +309,8 @@ window.markAsRead = async (id) => {
         console.error('Mark as read error:', e);
     }
 };
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+}
