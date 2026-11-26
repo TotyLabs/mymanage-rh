@@ -81,9 +81,9 @@ def test_public_pages_are_prerendered_with_matching_seo_metadata():
         assert response.text.count('rel="canonical"') == 1
         assert response.text.count('name="description"') == 1
         if page_type == "home":
-            assert '<script type="module" src="app.js?v=146"></script>' in response.text
+            assert '<script type="module" src="app.js?v=147"></script>' in response.text
         else:
-            assert '<script type="module" src="/ui/app.js?v=146"></script>' in response.text
+            assert '<script type="module" src="/ui/app.js?v=147"></script>' in response.text
         assert 'lang="es-AR"' in response.text
 
         schema_match = re.search(
@@ -132,12 +132,12 @@ def test_fallback_shell_has_no_public_canonical_and_links_are_crawlable():
     terms = client.get("/terminos-y-condiciones").text
     assert 'href="/politica-de-privacidad"' in terms
     assert 'href="/ui/styles.css' in terms
-    assert 'src="/ui/app.js?v=146"' in terms
+    assert 'src="/ui/app.js?v=147"' in terms
 
     privacy = client.get("/politica-de-privacidad").text
     assert 'href="/terminos-y-condiciones"' in privacy
     assert 'href="/ui/styles.css' in privacy
-    assert 'src="/ui/app.js?v=146"' in privacy
+    assert 'src="/ui/app.js?v=147"' in privacy
 
 
 def test_landing_prerender_uses_responsive_optimized_images():
@@ -162,3 +162,12 @@ def test_landing_prerender_uses_responsive_optimized_images():
     hub_image = client.get("/ui/assets/landing/hub-historial-documentos.webp")
     assert hub_image.status_code == 200
     assert hub_image.headers["content-type"] == "image/webp"
+
+
+def test_authenticated_ui_requests_receive_shell_without_public_prerender():
+    authenticated_client = TestClient(app, cookies={"session": "existing-session"})
+    response = authenticated_client.get("/ui/")
+
+    assert response.status_code == 200
+    assert '<div id="app"></div>' in response.text
+    assert 'data-prerendered-route="#/"' not in response.text

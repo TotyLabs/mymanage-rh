@@ -490,6 +490,9 @@ async def ui_redirect_no_slash():
 @app.get("/ui/", include_in_schema=False)
 async def ui_prerender(request: Request):
     page = request.query_params.get("page")
+    if page is None and request.cookies.get("session"):
+        return FileResponse(str(Path(UI_DIR) / "index.html"), media_type="text/html")
+
     prerendered_pages = {
         None: "home.html",
         "terms": "terms.html",
