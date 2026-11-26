@@ -64,11 +64,10 @@ function getLayoutType(path) {
   return 'public';
 }
 
-async function logoutAndReturnHome() {
+export async function logoutAndReturnHome() {
   try {
     await logoutSession();
     location.hash = '#/select-role';
-    location.reload();
   } catch (error) {
     console.error('Error al cerrar sesión:', error);
     showToast('No se pudo cerrar la sesión. Verificá la conexión e intentá nuevamente.', 'error');

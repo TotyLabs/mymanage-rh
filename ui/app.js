@@ -1,4 +1,4 @@
-import { renderLayout, bindHeader } from './layout.js?v=129';
+import { renderLayout, bindHeader } from './layout.js?v=130';
 import { initRouter } from './router.js?v=145';
 
 document.addEventListener('DOMContentLoaded', () => {
