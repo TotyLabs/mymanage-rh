@@ -6,7 +6,8 @@ import {
   showToast,
   confirmAction,
   getApiBase,
-} from '../common.js';
+  formatErrorMessage,
+} from '../common.js?v=148';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(`#${id}`);
@@ -1750,7 +1751,7 @@ export async function render(container) {
 
     } catch (e) {
       console.error('Submit Employee Error:', e);
-      msg.textContent = e.message;
+      msg.textContent = formatErrorMessage(e);
       msg.className = 'error';
     } finally {
       submitBtn.disabled = false;
@@ -2380,7 +2381,7 @@ export async function render(container) {
         throw new Error(data.detail || data.error || 'No se pudo procesar el frente del DNI.');
       }
     } catch (e) {
-      msgArea.textContent = `No se pudo procesar el DNI: ${e.message}`;
+      msgArea.textContent = formatErrorMessage(e, 'No se pudo procesar el DNI. Intentá nuevamente.');
       msgArea.className = 'error';
     } finally {
       el('dniUploadSubmit', container).disabled = false;
@@ -2423,7 +2424,7 @@ export async function render(container) {
       closeUiModal('dniOcrModal', container);
       await loadEmployees();
     } catch (e) {
-      el('ocrMsg', container).innerHTML = `<div class="error">Error al guardar: ${e.message}</div>`;
+      showError(el('ocrMsg', container), e);
     }
   }
 

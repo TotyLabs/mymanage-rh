@@ -211,7 +211,10 @@ app.add_middleware(
 async def log_requests(request: Request, call_next):
     logger.info(f"REQ: {request.method} {_safe_request_path(request.url.path)}")
     response = await call_next(request)
-    if request.url.path in {"/ui", "/ui/", "/ui/index.html"}:
+    if (
+        request.url.path in {"/ui", "/ui/", "/ui/index.html"}
+        or request.url.path.startswith("/ui/") and request.url.path.endswith((".html", ".js"))
+    ):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -485,18 +488,29 @@ async def deep_health_check(db: Session = Depends(get_db), user=Depends(require_
 # Route to intercept /ui without slash to prevent Starlette's host-rewriting redirect
 @app.get("/ui")
 async def ui_redirect_no_slash():
-    return RedirectResponse(url=f"{config.BASE_PUBLIC_URL}/ui/")
+    return RedirectResponse(
+        url=f"{config.BASE_PUBLIC_URL}/ui/",
+        status_code=status.HTTP_301_MOVED_PERMANENTLY,
+    )
 
 @app.get("/ui/", include_in_schema=False)
 async def ui_prerender(request: Request):
     page = request.query_params.get("page")
+    legal_pages = {
+        "terms": "/terminos-y-condiciones",
+        "privacy": "/politica-de-privacidad",
+    }
+    if page in legal_pages:
+        return RedirectResponse(
+            url=legal_pages[page],
+            status_code=status.HTTP_301_MOVED_PERMANENTLY,
+        )
+
     if page is None and request.cookies.get("session"):
         return FileResponse(str(Path(UI_DIR) / "index.html"), media_type="text/html")
 
     prerendered_pages = {
         None: "home.html",
-        "terms": "terms.html",
-        "privacy": "privacy.html",
     }
     filename = prerendered_pages.get(page)
     if filename is None:
@@ -514,12 +528,18 @@ async def sitemap_xml():
 
 @app.get("/terms", include_in_schema=False)
 async def terms_redirect():
-    return RedirectResponse(url="/terminos-y-condiciones")
+    return RedirectResponse(
+        url="/terminos-y-condiciones",
+        status_code=status.HTTP_301_MOVED_PERMANENTLY,
+    )
 
 
 @app.get("/privacy", include_in_schema=False)
 async def privacy_redirect():
-    return RedirectResponse(url="/politica-de-privacidad")
+    return RedirectResponse(
+        url="/politica-de-privacidad",
+        status_code=status.HTTP_301_MOVED_PERMANENTLY,
+    )
 
 
 @app.get("/terminos-y-condiciones", include_in_schema=False)
@@ -534,8 +554,15 @@ async def privacy_public_page():
 
 @app.get("/documentacion", include_in_schema=False)
 async def legacy_documentation_redirect(request: Request):
-    doc_id = "privacy" if request.query_params.get("docId") == "privacy" else "tos"
-    return RedirectResponse(url=f"/ui/#/documentacion?docId={doc_id}")
+    destination = (
+        "/politica-de-privacidad"
+        if request.query_params.get("docId") == "privacy"
+        else "/terminos-y-condiciones"
+    )
+    return RedirectResponse(
+        url=destination,
+        status_code=status.HTTP_301_MOVED_PERMANENTLY,
+    )
 
 # Montaje de la interfaz de usuario (Frontend)
 # Asegúrese de que UI_DIR sea la carpeta donde está tu index.html
@@ -657,7 +684,10 @@ async def health(db: Session = Depends(get_db)):
 @app.get("/")
 async def root():
     """Redirige autom !ticamente a la interfaz de usuario"""
-    return RedirectResponse(url=f"{config.BASE_PUBLIC_URL}/ui/")
+    return RedirectResponse(
+        url=f"{config.BASE_PUBLIC_URL}/ui/",
+        status_code=status.HTTP_301_MOVED_PERMANENTLY,
+    )
 
 
 # =============================================================================

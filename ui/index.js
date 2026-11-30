@@ -1,4 +1,4 @@
-import { apiFetch, showError, showSuccess, getApiBase } from './common.js';
+import { apiFetch, showError, showSuccess, getApiBase } from './common.js?v=148';
 
 const $ = (id) => document.getElementById(id);
 

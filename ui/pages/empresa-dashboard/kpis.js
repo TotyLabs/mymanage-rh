@@ -1,4 +1,4 @@
-import { el } from '../../common.js';
+import { el } from '../../common.js?v=148';
 
 export function renderKPIs(container, state) {
   const counts = {

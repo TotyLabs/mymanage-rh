@@ -1,4 +1,4 @@
-import { apiFetch, confirmAction, el, esc, getApiBase, navigate, showToast, Store } from '../../common.js';
+import { apiFetch, confirmAction, el, esc, getApiBase, navigate, showToast, Store } from '../../common.js?v=148';
 import { createStatusBadge } from '../../utils-ui.js';
 import { LABELS } from '../../constants.js';
 

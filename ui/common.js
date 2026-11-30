@@ -87,7 +87,7 @@ function normalizeError(error, url = '') {
   if (error instanceof TypeError && error.message === 'Failed to fetch') {
     return {
       type: 'network_error',
-      message: `Error de conexión o CORS. Verificá que el servidor esté disponible en ${url}`,
+      message: 'No pudimos conectar con el servidor. Revisá tu conexión e intentá nuevamente.',
       url,
     };
   }
@@ -102,6 +102,145 @@ function normalizeError(error, url = '') {
     message: typeof error === 'string' ? error : 'Ocurrió un error inesperado.',
     url,
   };
+}
+
+const API_ERROR_MESSAGES = {
+  invalid_credentials: 'El usuario o la contraseña no son correctos.',
+  credenciales_invalidas: 'El usuario o la contraseña no son correctos.',
+  identificador_requerido: 'Ingresá tu email, DNI o usuario para continuar.',
+  identificador_ambiguo_seleccione_email_unico: 'Encontramos más de una cuenta. Ingresá con tu email.',
+  cuenta_desactivada: 'Esta cuenta está desactivada. Contactá al administrador de tu empresa.',
+  cuenta_no_verificada: 'Verificá tu cuenta desde el enlace que enviamos a tu correo.',
+  invalid_tos_content_hash: 'No pudimos validar la versión de los términos. Actualizá la página e intentá otra vez.',
+  tos_content_outdated: 'Los términos se actualizaron. Revisalos y aceptalos para continuar.',
+  tos_version_outdated: 'Los términos se actualizaron. Revisalos y aceptalos para continuar.',
+  invitacion_invalida_o_expirada: 'La invitación no es válida o venció. Pedile a tu empresa que te envíe una nueva.',
+  registro_no_permitido_o_invitacion_invalida: 'No se pudo completar el registro. Revisá la invitación o contactá a tu empresa.',
+  email_previamente_registrado_requerido: 'Ingresá el email que tu empresa registró para vos.',
+  email_no_coincide_con_invitacion: 'El email no coincide con la invitación.',
+  email_ya_registrado: 'Ese email ya está registrado. Iniciá sesión o recuperá tu contraseña.',
+  email_o_cuil_ya_registrado: 'El email o CUIL ya está asociado a una cuenta.',
+  email_already_registered: 'Ese email ya está registrado. Iniciá sesión o recuperá tu contraseña.',
+  empleado_preinscripto_no_encontrado: 'No encontramos una preinscripción para tus datos. Contactá a tu empresa.',
+  network_error: 'No pudimos conectar con el servidor. Revisá tu conexión e intentá nuevamente.',
+  unknown_error: 'Ocurrió un error inesperado. Intentá nuevamente.',
+};
+
+const HTTP_ERROR_MESSAGES = {
+  400: 'Revisá los datos ingresados e intentá nuevamente.',
+  401: 'Tu sesión venció o los datos de acceso no son correctos. Iniciá sesión nuevamente.',
+  403: 'No tenés permiso para realizar esta acción.',
+  404: 'No encontramos la información solicitada.',
+  409: 'No se pudo completar porque la información cambió o ya existe. Actualizá la página e intentá nuevamente.',
+  410: 'Este enlace ya venció o dejó de estar disponible.',
+  413: 'El archivo supera el tamaño permitido.',
+  415: 'El formato del archivo no es compatible.',
+  422: 'Revisá los campos indicados e intentá nuevamente.',
+  429: 'Hiciste varios intentos seguidos. Esperá un momento y volvé a probar.',
+  500: 'Tuvimos un problema al procesar tu solicitud. Intentá más tarde.',
+  502: 'El servicio está temporalmente no disponible. Intentá nuevamente en unos minutos.',
+  503: 'El servicio está temporalmente no disponible. Intentá nuevamente en unos minutos.',
+  504: 'La solicitud tardó demasiado. Intentá nuevamente.',
+};
+
+const VALIDATION_FIELD_LABELS = {
+  clave: 'La clave de acceso',
+  username: 'El usuario',
+  email: 'El email',
+  password: 'La contraseña',
+  otp: 'El código de verificación',
+  cuil: 'El CUIL',
+  dni: 'El DNI',
+  phone: 'El teléfono',
+  file: 'El archivo',
+};
+
+function getValidationMessage(errors) {
+  if (!Array.isArray(errors) || errors.length === 0) return null;
+
+  const firstError = errors[0];
+  if (!firstError || typeof firstError !== 'object') return null;
+
+  const location = Array.isArray(firstError.loc) ? firstError.loc : [];
+  const field = [...location].reverse().find((part) => typeof part === 'string');
+  const label = VALIDATION_FIELD_LABELS[field];
+  const type = String(firstError.type || '');
+
+  if (type === 'string_too_short' && field === 'clave') {
+    return 'La clave de acceso debe tener al menos 8 caracteres.';
+  }
+  if (type === 'missing' && label) {
+    return `${label} es obligatorio.`;
+  }
+  if (type === 'string_too_short' && label) {
+    return `${label} es demasiado corto. Revisá el valor e intentá nuevamente.`;
+  }
+  if (type === 'string_too_long' && label) {
+    return `${label} supera la longitud permitida.`;
+  }
+  if ((type === 'string_pattern_mismatch' || type === 'value_error') && label) {
+    return `Revisá el formato de ${label.toLowerCase().replace(/^el /, '')}.`;
+  }
+  if (type === 'int_parsing' || type === 'float_parsing') {
+    return 'Ingresá un valor numérico válido.';
+  }
+
+  return 'Revisá los campos ingresados e intentá nuevamente.';
+}
+
+function formatErrorMessage(error, fallback = 'No se pudo completar la operación. Intentá nuevamente.') {
+  let detail = error;
+  const status = Number(error?.status);
+
+  if (error && typeof error === 'object' && !(error instanceof Error)) {
+    detail = error.body?.detail ?? error.detail ?? error.body?.message ?? error.message;
+  } else if (error instanceof Error) {
+    detail = error.message;
+  }
+
+  if (typeof detail === 'string') {
+    const trimmed = detail.trim();
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      try {
+        detail = JSON.parse(trimmed);
+      } catch {
+        detail = trimmed;
+      }
+    }
+  }
+
+  if (Array.isArray(detail)) {
+    return getValidationMessage(detail) || HTTP_ERROR_MESSAGES[status] || fallback;
+  }
+
+  if (detail && typeof detail === 'object') {
+    const validationMessage = getValidationMessage(detail.detail);
+    if (validationMessage) return validationMessage;
+    detail = detail.code ?? detail.error ?? detail.message;
+  }
+
+  if (typeof detail === 'string') {
+    const code = detail.trim();
+    if (API_ERROR_MESSAGES[code]) return API_ERROR_MESSAGES[code];
+    const embeddedCode = Object.keys(API_ERROR_MESSAGES).find(
+      (knownCode) => !['network_error', 'unknown_error'].includes(knownCode) && code.includes(knownCode),
+    );
+    if (embeddedCode) return API_ERROR_MESSAGES[embeddedCode];
+    if (/^[a-z][a-z0-9_]{2,}$/i.test(code)) {
+      return HTTP_ERROR_MESSAGES[status] || fallback;
+    }
+    if (
+      /^(?:typeerror|referenceerror|syntaxerror|error:|failed to fetch|internal server error|bad gateway|service unavailable)/i.test(code) ||
+      /<(?:!doctype|html|head|body)\b/i.test(code) ||
+      /https?:\/\/\S+|(?:^|\s)(?:URL:\s*)?\/api\/\S*/i.test(code) ||
+      /(?:^|[\s:])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?:$|[\s.,])/i.test(code)
+    ) {
+      return HTTP_ERROR_MESSAGES[status] || fallback;
+    }
+    if (code) return code;
+  }
+
+  return HTTP_ERROR_MESSAGES[status] || fallback;
 }
 
 async function apiFetch(path, options = {}) {
@@ -142,26 +281,6 @@ async function apiFetch(path, options = {}) {
   }
 }
 
-function buildMessageFromError(error) {
-  if (error?.body) {
-    if (typeof error.body === 'object') {
-      return JSON.stringify(error.body.detail || error.body);
-    }
-    return error.body;
-  }
-
-  if (error?.detail) {
-    return typeof error.detail === 'object'
-      ? JSON.stringify(error.detail)
-      : error.detail;
-  }
-
-  if (error?.message) return error.message;
-  if (typeof error === 'string') return error;
-
-  return 'Error inesperado.';
-}
-
 function showError(targetEl, error) {
   if (!targetEl) return;
 
@@ -172,15 +291,8 @@ function showError(targetEl, error) {
   wrapper.setAttribute('role', 'alert');
 
   const message = document.createElement('div');
-  message.textContent = buildMessageFromError(error);
+  message.textContent = formatErrorMessage(error);
   wrapper.appendChild(message);
-
-  if (error?.url) {
-    const hint = document.createElement('div');
-    hint.className = 'error-hint';
-    hint.textContent = `URL: ${error.url}`;
-    wrapper.appendChild(hint);
-  }
 
   targetEl.innerHTML = '';
   targetEl.appendChild(wrapper);
@@ -287,7 +399,9 @@ function showToast(message, type = 'info', timeout = 4000) {
 
     const text = document.createElement('span');
     text.className = 'toast-msg';
-    text.textContent = String(message ?? '');
+    text.textContent = kind === 'error'
+      ? formatErrorMessage(message)
+      : String(message ?? '');
 
     const close = document.createElement('button');
     close.type = 'button';
@@ -426,6 +540,7 @@ export {
   apiFetch,
   apiUrl,
   showError,
+  formatErrorMessage,
   getApiBase,
   showSuccess,
   withLoader,

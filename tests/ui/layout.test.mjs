@@ -78,6 +78,8 @@ test('layout maps a clean legal URL to its prerendered documentation route', () 
 
   assert.match(root.html, /data-prerendered-route="#\/documentacion\?docId=tos"/);
   assert.match(root.html, /server-rendered/);
+  assert.match(root.html, /src="\/ui\/assets\/logo\/logo-horizontal\.svg"/);
+  assert.doesNotMatch(root.html, /src="\.\/assets\/logo\/logo-horizontal\.svg"/);
 });
 
 test('logout navigates to the public route without reloading the UI', async () => {

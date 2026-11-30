@@ -1,4 +1,4 @@
-import { apiFetch, showToast, apiUrl } from '../../common.js';
+import { apiFetch, showToast, apiUrl } from '../../common.js?v=148';
 
 export async function handleLegajoExport(format, { debug = false } = {}) {
   try {

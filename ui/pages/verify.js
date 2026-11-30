@@ -1,4 +1,4 @@
-import { apiFetch, esc } from '../common.js';
+import { apiFetch, esc } from '../common.js?v=148';
 
 function getVerifyId() {
   const match = (window.location.hash || '').match(/^#\/verify\/([^?]+)/);

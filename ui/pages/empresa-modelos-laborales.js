@@ -1,4 +1,4 @@
-import { apiFetch, apiUrl, esc, getMe, showError, showToast } from '../common.js';
+import { apiFetch, apiUrl, esc, getMe, showError, showToast } from '../common.js?v=148';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(`#${id}`);

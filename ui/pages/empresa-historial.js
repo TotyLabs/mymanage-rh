@@ -1,4 +1,4 @@
-import { apiFetch, showError, getApiBase } from '../common.js';
+import { apiFetch, showError, getApiBase } from '../common.js?v=148';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(`#${id}`);

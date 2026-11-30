@@ -1,4 +1,4 @@
-import { logoutSession, showToast } from './common.js?v=124';
+import { logoutSession, showToast } from './common.js?v=148';
 
 /* ==========================================================================
    Shell de la aplicación
@@ -145,7 +145,7 @@ export function renderLayout(root) {
       <header class="site-header" id="siteHeader">
         <div class="brand">
           <a href="/ui/" class="brand-link" aria-label="MyManageRH, ir al inicio">
-            <img class="brand-logo" src="./assets/logo/logo-horizontal.svg" alt="MyManageRH" width="158" height="28" decoding="async" />
+            <img class="brand-logo" src="/ui/assets/logo/logo-horizontal.svg" alt="MyManageRH" width="158" height="28" decoding="async" />
           </a>
         </div>
 

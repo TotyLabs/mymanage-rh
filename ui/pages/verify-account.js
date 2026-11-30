@@ -1,4 +1,4 @@
-import { apiFetch, showError, withLoader, showToast } from '../common.js';
+import { apiFetch, showError, withLoader, showToast } from '../common.js?v=148';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(id.startsWith('#') ? id : `#${id}`);
@@ -228,7 +228,7 @@ export async function render(container, params) {
         return;
       }
 
-      const { getMe } = await import('../common.js');
+      const { getMe } = await import('../common.js?v=148');
       try {
         const me = await getMe();
         const user = me?.user || me;

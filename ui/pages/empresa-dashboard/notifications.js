@@ -1,4 +1,4 @@
-import { apiFetch, el, esc, getApiBase, openModal, showToast } from '../../common.js';
+import { apiFetch, el, esc, getApiBase, openModal, showToast } from '../../common.js?v=148';
 
 export function renderNotifications(container, notifs) {
   const tbody = container.querySelector('#notifsTable tbody');

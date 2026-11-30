@@ -1,4 +1,4 @@
-import { apiFetch, showError, showSuccess, showToast, withLoader } from '../common.js';
+import { apiFetch, showError, showSuccess, showToast, withLoader } from '../common.js?v=148';
 import { saveUserData, loadUserData, clearUserData, isRememberEnabled } from '../remember-user.js';
 
 function el(selector, ctx = document) {

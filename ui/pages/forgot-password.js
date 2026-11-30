@@ -2,7 +2,7 @@
  * Forgot Password: solicita restablecimiento de contraseña.
  * UX: Siempre muestra mensaje de éxito (no revela si el email existe).
  */
-import { apiFetch, showError, showSuccess, withLoader } from '../common.js';
+import { apiFetch, showError, showSuccess, withLoader } from '../common.js?v=148';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(id.startsWith('#') ? id : `#${id}`);

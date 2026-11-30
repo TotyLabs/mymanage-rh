@@ -1,4 +1,4 @@
-import { apiFetch, apiUrl, showError, esc, escAttr, logoutSession } from './common.js';
+import { apiFetch, apiUrl, showError, esc, escAttr, logoutSession } from './common.js?v=148';
 
 const $ = (id) => document.getElementById(id);
 

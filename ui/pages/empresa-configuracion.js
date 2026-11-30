@@ -4,7 +4,8 @@ import {
   showToast,
   confirmAction,
   apiUrl,
-} from '../common.js';
+  formatErrorMessage,
+} from '../common.js?v=148';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(`#${id}`);
@@ -228,7 +229,7 @@ export async function render(container) {
   function showInlineError(target, message) {
     if (!target) return;
     target.className = 'error';
-    target.textContent = message;
+    target.textContent = formatErrorMessage(message);
   }
 
   function hideInlineMessage(target) {
@@ -450,7 +451,10 @@ export async function render(container) {
       });
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw {
+          status: response.status,
+          message: await response.text(),
+        };
       }
 
       successEl.classList.remove('hidden');
@@ -626,7 +630,7 @@ export async function render(container) {
       closeSignerModal();
       await loadSigners();
     } catch (error) {
-      showInlineError(errorEl, `Error: ${error.message}`);
+      showInlineError(errorEl, error);
     } finally {
       button.disabled = false;
       button.textContent = 'Guardar firmante';
@@ -662,7 +666,7 @@ export async function render(container) {
         window.location.href = '#/login';
       }, 1000);
     } catch (error) {
-      showToast('Error al eliminar la cuenta: ' + error.message, 'error');
+      showToast(error, 'error');
     }
   });
 

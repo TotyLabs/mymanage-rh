@@ -12,7 +12,7 @@ import {
   closeModal,
   navigate,
   sanitizeInput
-} from '../../common.js';
+} from '../../common.js?v=148';
 import { LABELS, ROUTES, DOMAINS } from '../../constants.js';
 import { renderKPIs } from './kpis.js';
 import { renderNotifications } from './notifications.js';

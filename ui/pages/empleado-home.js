@@ -5,7 +5,8 @@ import {
   getApiBase,
   showToast,
   el,
-} from '../common.js';
+  formatErrorMessage,
+} from '../common.js?v=148';
 
 export async function render(container) {
   const state = {
@@ -302,10 +303,6 @@ export async function render(container) {
           <p class="error mb-8">
             Tenés una firma guardada, pero no se pudo cargar la imagen.
           </p>
-
-          <p class="small-muted">
-            ${error.message || 'Error desconocido'}
-          </p>
         </div>
       `;
     }
@@ -552,14 +549,8 @@ export async function render(container) {
       );
     } catch (error) {
       console.error('Error guardando la firma:', error);
-
-      const detail =
-        error?.body?.detail ||
-        error?.message ||
-        'No se pudo guardar la firma.';
-
       showToast(
-        `Error al guardar la firma: ${detail}`,
+        formatErrorMessage(error, 'No se pudo guardar la firma. Intentá nuevamente.'),
         'error'
       );
     } finally {
@@ -610,9 +601,9 @@ export async function render(container) {
       uploadDocumentInput.value = '';
     } catch (error) {
       console.error('Error firmando el documento:', error);
-      const detail = error?.body?.detail || error?.message || 'No se pudo firmar el documento.';
-      uploadSignStatus.textContent = `Error: ${detail}`;
-      showToast(`Error al firmar: ${detail}`, 'error');
+      const message = formatErrorMessage(error, 'No se pudo firmar el documento. Intentá nuevamente.');
+      uploadSignStatus.textContent = message;
+      showToast(error, 'error');
     } finally {
       btnUploadAndSign.disabled = false;
       btnUploadAndSign.textContent = 'Firmar como empleado';
@@ -687,14 +678,8 @@ export async function render(container) {
       );
     } catch (error) {
       console.error('Error subiendo la firma:', error);
-
-      const detail =
-        error?.body?.detail ||
-        error?.message ||
-        'No se pudo subir la imagen.';
-
       showToast(
-        `Error al subir la imagen: ${detail}`,
+        formatErrorMessage(error, 'No se pudo subir la imagen. Intentá nuevamente.'),
         'error'
       );
     } finally {
@@ -704,7 +689,7 @@ export async function render(container) {
   });
 
   deleteAccountBtn?.addEventListener('click', async () => {
-    const { confirmAction } = await import('../common.js');
+    const { confirmAction } = await import('../common.js?v=148');
 
     const confirmed = await confirmAction(
       '¿Estás seguro/a de que querés eliminar tu cuenta? ' +
@@ -731,14 +716,8 @@ export async function render(container) {
       }, 1000);
     } catch (error) {
       console.error('Error eliminando la cuenta:', error);
-
-      const detail =
-        error?.body?.detail ||
-        error?.message ||
-        'No se pudo eliminar la cuenta.';
-
       showToast(
-        `Error al eliminar la cuenta: ${detail}`,
+        formatErrorMessage(error, 'No se pudo eliminar la cuenta. Intentá nuevamente.'),
         'error'
       );
 

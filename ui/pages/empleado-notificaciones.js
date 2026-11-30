@@ -1,4 +1,4 @@
-import { getMe, apiFetch, showToast } from '../common.js';
+import { getMe, apiFetch, showToast } from '../common.js?v=148';
 
 export async function render(container) {
     container.innerHTML = `

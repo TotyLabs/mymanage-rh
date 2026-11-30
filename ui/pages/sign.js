@@ -3,7 +3,7 @@
  * Flujo: Token → OTP (SMS/Email) → CUIL + Firma → Éxito
  * NO requiere registro ni login.
  */
-import { apiFetch, apiUrl, showError, showToast, confirmAction } from '../common.js';
+import { apiFetch, apiUrl, showError, showToast, confirmAction } from '../common.js?v=148';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(`#${id}`);

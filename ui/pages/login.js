@@ -6,7 +6,7 @@
  * - "Recordar mis datos" checkbox → saves email to localStorage
  * - "¿Olvidaste tu contraseña?" link → forgot-password flow
  */
-import { apiFetch, showError, showToast, withLoader } from '../common.js';
+import { apiFetch, showError, showToast, withLoader } from '../common.js?v=148';
 import { saveUserData, loadUserData, clearUserData, isRememberEnabled } from '../remember-user.js';
 import { ROUTES } from '../constants.js';
 
@@ -81,6 +81,11 @@ export async function render(container, params) {
         const clave = claveInput.value.trim();
         if (!clave) {
           showError(msgEl, 'Ingresá tu clave corporativa.');
+          return;
+        }
+
+        if (clave.length < 8) {
+          showError(msgEl, 'La clave de acceso debe tener al menos 8 caracteres.');
           return;
         }
 

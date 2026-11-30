@@ -1,12 +1,12 @@
 /**
  * Router con separación de roles y protección de rutas.
  */
-import { getMe, logoutSession } from './common.js?v=125';
-import { tosAcceptance } from './tos-acceptance.js?v=125';
+import { getMe, logoutSession } from './common.js?v=148';
+import { tosAcceptance } from './tos-acceptance.js?v=148';
 import { ROUTES } from './constants.js?v=125';
 import { clearPageSchema, getLegalDocumentRoute, updatePageSeo } from './seo.js?v=20261125';
 
-const VERSION = '145';
+const VERSION = '148';
 
 const loadPage = (page) => import(`./pages/${page}.js?v=${VERSION}`);
 

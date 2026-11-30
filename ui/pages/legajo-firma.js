@@ -1,4 +1,4 @@
-import { apiFetch, confirmAction, getApiBase, showError, showToast } from '../common.js';
+import { apiFetch, confirmAction, getApiBase, showError, showToast } from '../common.js?v=148';
 
 function getIdentifier(params) {
   const routePart = decodeURIComponent((location.hash.split('?')[0].split('/').pop() || '').trim());

@@ -1,4 +1,4 @@
-import { apiFetch, el, esc, openModal, closeModal, showToast } from '../../common.js';
+import { apiFetch, el, openModal, closeModal, showError, showToast } from '../../common.js?v=148';
 import { LABELS } from '../../constants.js';
 
 export async function initSignModal(container, { onSignComplete }) {
@@ -61,7 +61,7 @@ export async function openUploadModal(container, { organization_id, onUploadComp
       onUploadComplete(res);
       closeModal('uploadModal', container);
     } catch (err) {
-      msgEl.innerHTML = `<div class="error">${esc(err.message || 'Error al subir batch')}</div>`;
+      showError(msgEl, err);
     } finally {
       submitBtn.disabled = false;
     }

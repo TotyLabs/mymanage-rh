@@ -2,7 +2,7 @@
  * TOS Acceptance State Management
  * Handles localStorage caching and backend persistence.
  */
-import { apiFetch, showToast } from './common.js?v=125';
+import { apiFetch, showToast } from './common.js?v=148';
 import { TOS_CONTENT_SHA256, TOS_VERSION } from './constants.js?v=125';
 
 const STORAGE_KEY = 'tos_acceptance_v1';

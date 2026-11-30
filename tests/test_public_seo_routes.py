@@ -42,9 +42,9 @@ def test_legal_aliases_redirect_to_stable_spa_urls():
     terms = client.get("/terms", follow_redirects=False)
     privacy = client.get("/privacy", follow_redirects=False)
 
-    assert terms.status_code == 307
+    assert terms.status_code == 301
     assert terms.headers["location"] == "/terminos-y-condiciones"
-    assert privacy.status_code == 307
+    assert privacy.status_code == 301
     assert privacy.headers["location"] == "/politica-de-privacidad"
 
     terms_page = client.get(terms.headers["location"])
@@ -58,6 +58,44 @@ def test_qr_verification_redirects_to_integrity_page():
 
     assert response.status_code == 307
     assert response.headers["location"] == "/ui/#/verify/AB12CD34EF56"
+
+
+def test_homepage_aliases_redirect_permanently_to_canonical_ui_url():
+    root = client.get("/", follow_redirects=False)
+    ui_without_slash = client.get("/ui", follow_redirects=False)
+
+    assert root.status_code == 301
+    assert root.headers["location"].endswith("/ui/")
+    assert ui_without_slash.status_code == 301
+    assert ui_without_slash.headers["location"].endswith("/ui/")
+
+
+def test_ui_shell_and_javascript_assets_are_not_cached():
+    for path in ("/ui/", "/ui/common.js", "/ui/pages/login.js"):
+        response = client.get(path)
+
+        assert response.status_code == 200
+        assert "no-store" in response.headers["cache-control"].lower()
+
+
+def test_legacy_documentation_redirect_is_permanent():
+    privacy = client.get("/documentacion?docId=privacy", follow_redirects=False)
+    terms = client.get("/documentacion?docId=tos", follow_redirects=False)
+
+    assert privacy.status_code == 301
+    assert privacy.headers["location"] == "/politica-de-privacidad"
+    assert terms.status_code == 301
+    assert terms.headers["location"] == "/terminos-y-condiciones"
+
+
+def test_legacy_query_legal_urls_redirect_to_canonical_pages():
+    terms = client.get("/ui/?page=terms", follow_redirects=False)
+    privacy = client.get("/ui/?page=privacy", follow_redirects=False)
+
+    assert terms.status_code == 301
+    assert terms.headers["location"] == "/terminos-y-condiciones"
+    assert privacy.status_code == 301
+    assert privacy.headers["location"] == "/politica-de-privacidad"
 
 
 def test_public_pages_are_prerendered_with_matching_seo_metadata():
@@ -81,9 +119,9 @@ def test_public_pages_are_prerendered_with_matching_seo_metadata():
         assert response.text.count('rel="canonical"') == 1
         assert response.text.count('name="description"') == 1
         if page_type == "home":
-            assert '<script type="module" src="app.js?v=147"></script>' in response.text
+            assert '<script type="module" src="app.js?v=148"></script>' in response.text
         else:
-            assert '<script type="module" src="/ui/app.js?v=147"></script>' in response.text
+            assert '<script type="module" src="/ui/app.js?v=148"></script>' in response.text
         assert 'lang="es-AR"' in response.text
 
         schema_match = re.search(
@@ -132,12 +170,14 @@ def test_fallback_shell_has_no_public_canonical_and_links_are_crawlable():
     terms = client.get("/terminos-y-condiciones").text
     assert 'href="/politica-de-privacidad"' in terms
     assert 'href="/ui/styles.css' in terms
-    assert 'src="/ui/app.js?v=147"' in terms
+    assert 'src="/ui/assets/logo/logo-horizontal.svg"' in terms
+    assert 'src="/ui/app.js?v=148"' in terms
 
     privacy = client.get("/politica-de-privacidad").text
     assert 'href="/terminos-y-condiciones"' in privacy
     assert 'href="/ui/styles.css' in privacy
-    assert 'src="/ui/app.js?v=147"' in privacy
+    assert 'src="/ui/assets/logo/logo-horizontal.svg"' in privacy
+    assert 'src="/ui/app.js?v=148"' in privacy
 
 
 def test_landing_prerender_uses_responsive_optimized_images():

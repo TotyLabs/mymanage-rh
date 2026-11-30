@@ -1,4 +1,4 @@
-import { getMe, apiFetch, showToast, getApiBase } from '../common.js';
+import { getMe, apiFetch, showToast, getApiBase } from '../common.js?v=148';
 
 export async function render(container) {
     const me = await getMe();

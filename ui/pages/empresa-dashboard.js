@@ -7,7 +7,7 @@ import {
   confirmAction,
   getApiBase,
   esc,
-} from '../common.js';
+} from '../common.js?v=148';
 const RECEIPT_PREVIEW_LIMIT = 10;
 
 function el(id, ctx = document) {
@@ -922,9 +922,8 @@ export async function render(container, params) {
       state.selectedIds.clear();
       await refreshAll();
     } catch (error) {
-      const detail = error?.body?.detail ? String(error.body.detail) : 'No se pudo completar la firma masiva.';
-      el('modalMsg', container).innerHTML = `<div class="error">${detail}</div>`;
-      showToast('Error en el proceso de firma masiva', 'error');
+      showError(el('modalMsg', container), error);
+      showToast(error, 'error');
     } finally {
       el('modalSubmit', container).disabled = false;
     }
@@ -1101,8 +1100,8 @@ export async function render(container, params) {
       showToast('Batch subido correctamente', 'success');
       await refreshAll();
     } catch (error) {
-      msgEl.innerHTML = `<div class="error">${error.message || 'No se pudo subir el batch.'}</div>`;
-      showToast('Error al subir batch', 'error');
+      showError(msgEl, error);
+      showToast(error, 'error');
     } finally {
       submitBtn.disabled = false;
     }

@@ -1,4 +1,4 @@
-import { apiFetch, showError, getMe, getApiBase, showToast, el } from '../common.js';
+import { apiFetch, showError, getMe, getApiBase, showToast, el } from '../common.js?v=148';
 import { createStatusBadge, renderEmptyState } from '../utils-ui.js';
 
 export async function render(container) {
