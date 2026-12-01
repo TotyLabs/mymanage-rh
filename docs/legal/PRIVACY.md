@@ -12,13 +12,13 @@ Debe leerse junto con los Términos y Condiciones de MyManageRH y, cuando corres
 
 ## 2. Identidad del responsable
 
-MyManageRH es el nombre bajo el que se ofrece el Servicio. La persona jurídica que actúa como responsable en los tratamientos propios de MyManageRH debe identificarse antes de publicar:
+MyManageRH es el nombre comercial bajo el que se ofrece el software y la identidad informada para los tratamientos propios del servicio:
 
-- **Prestadores informados:** Facundo Scandroli y Luciano Scandroli.
+- **Prestador informado:** MyManageRH.
 - **CUIT:** no corresponde, porque no se identifica una sociedad ni entidad jurídica como titular.
 - **Domicilio legal:** no se publica en esta sección; puede consultarse mediante el canal de privacidad o soporte.
 - **Contacto general y de privacidad:** MyManageRH.ar@gmail.com.
-- **Responsables operativos:** Facundo Scandroli y Luciano Scandroli.
+- **Responsable operativo de solicitudes de privacidad:** MyManageRH.
 
 ## 3. Roles respecto del tratamiento
 
@@ -226,6 +226,6 @@ El uso continuado del Servicio no reemplaza una aceptación expresa cuando esta 
 
 - **Privacidad y derechos de titulares:** MyManageRH.ar@gmail.com.
 - **Soporte del Servicio:** MyManageRH.ar@gmail.com, lunes a viernes de 12:00 a 20:00, hora argentina (UTC-3). No existe un SLA.
-- **Titulares:** Facundo Scandroli y Luciano Scandroli.
+- **Titular informado:** MyManageRH.
 - **CUIT:** no corresponde a una entidad jurídica identificada.
 - **Domicilio legal:** consultar mediante el canal de soporte.

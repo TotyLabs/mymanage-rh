@@ -174,12 +174,18 @@ def test_fallback_shell_has_no_public_canonical_and_links_are_crawlable():
     assert 'href="/ui/styles.css' in terms
     assert 'src="/ui/assets/logo/logo-horizontal.svg"' in terms
     assert 'src="/ui/app.js?v=149"' in terms
+    assert "Identidad del titular:</strong> MyManageRH" in terms
+    assert "Facundo Scandroli" not in terms
+    assert "Luciano Scandroli" not in terms
 
     privacy = client.get("/politica-de-privacidad").text
     assert 'href="/terminos-y-condiciones"' in privacy
     assert 'href="/ui/styles.css' in privacy
     assert 'src="/ui/assets/logo/logo-horizontal.svg"' in privacy
     assert 'src="/ui/app.js?v=149"' in privacy
+    assert "Titular informado:</strong> MyManageRH" in privacy
+    assert "Facundo Scandroli" not in privacy
+    assert "Luciano Scandroli" not in privacy
 
 
 def test_landing_prerender_uses_responsive_optimized_images():

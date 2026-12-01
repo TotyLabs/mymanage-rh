@@ -26,9 +26,9 @@ export const docsContent = {
           <p>Quien no tenga capacidad legal para aceptar estos Términos no debe crear una Cuenta ni aceptar en nombre de otra persona u organización sin autorización.</p>
         `],
         ['tos-02-identificacion', '2. Identificación de MyManageRH', `
-          <p>MyManageRH es un software de gestión desarrollado y prestado por personas humanas. Los titulares son Facundo Scandroli y Luciano Scandroli.</p>
+          <p>MyManageRH es un software de gestión prestado bajo ese nombre comercial. El titular informado del servicio es MyManageRH.</p>
           <ul>
-            <li><strong>Personas que prestan el servicio:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>Prestador del servicio:</strong> MyManageRH.</li>
             <li><strong>CUIT:</strong> no corresponde, porque no se informa una sociedad ni entidad jurídica como titular.</li>
             <li><strong>Domicilio legal:</strong> no se publica en esta sección. Para solicitarlo o tramitar una notificación formal, utilizá <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
             <li><strong>Contacto general y soporte:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
@@ -180,7 +180,7 @@ export const docsContent = {
             <li><strong>Soporte:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
             <li><strong>Consultas legales:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
             <li><strong>Privacidad:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
-            <li><strong>Identidad de los titulares:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>Identidad del titular:</strong> MyManageRH.</li>
             <li><strong>CUIT:</strong> no corresponde a una entidad jurídica identificada.</li>
             <li><strong>Domicilio legal:</strong> consultar mediante el canal de soporte.</li>
           </ul>
@@ -202,13 +202,13 @@ export const docsContent = {
           <p>Debe leerse junto con los Términos y Condiciones de MyManageRH y, cuando corresponda, con el contrato y el DPA del Cliente. La información concreta depende de las funciones utilizadas y de los datos que el Cliente decida cargar.</p>
         `],
         ['privacy-02-identidad', '2. Identidad del responsable', `
-          <p>MyManageRH es el nombre comercial bajo el que se ofrece el software. Para los tratamientos propios de MyManageRH, los titulares responsables informados son Facundo Scandroli y Luciano Scandroli:</p>
+          <p>MyManageRH es el nombre comercial bajo el que se ofrece el software y la identidad informada para los tratamientos propios del servicio:</p>
           <ul>
-            <li><strong>Prestadores informados:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>Prestador informado:</strong> MyManageRH.</li>
             <li><strong>CUIT:</strong> no corresponde, porque no se identifica una sociedad ni entidad jurídica como titular.</li>
             <li><strong>Domicilio legal:</strong> no se publica en esta sección. Puede consultarse mediante el canal de privacidad o soporte.</li>
             <li><strong>Contacto general y de privacidad:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
-            <li><strong>Responsables operativos de solicitudes de privacidad:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>Responsable operativo de solicitudes de privacidad:</strong> MyManageRH.</li>
           </ul>
         `],
         ['privacy-03-roles', '3. Roles respecto del tratamiento', `
@@ -321,7 +321,7 @@ export const docsContent = {
           <ul>
             <li><strong>Privacidad y derechos de titulares:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>.</li>
             <li><strong>Soporte del Servicio:</strong> <a href="mailto:MyManageRH.ar@gmail.com">MyManageRH.ar@gmail.com</a>, lunes a viernes de 12:00 a 20:00, hora argentina (UTC-3). No existe un SLA.</li>
-            <li><strong>Titulares:</strong> Facundo Scandroli y Luciano Scandroli.</li>
+            <li><strong>Titular informado:</strong> MyManageRH.</li>
             <li><strong>CUIT:</strong> no corresponde a una entidad jurídica identificada.</li>
             <li><strong>Domicilio legal:</strong> consultar mediante el canal de soporte.</li>
           </ul>

@@ -16,9 +16,9 @@ Quien no tenga capacidad legal para aceptar estos Términos no debe crear una Cu
 
 ## 2. Identificación de MyManageRH
 
-MyManageRH es el proveedor y nombre bajo el que se ofrece el Servicio. Los datos de la persona jurídica que lo opera deben completarse antes de publicar:
+MyManageRH es un software de gestión prestado bajo ese nombre comercial. El titular informado del servicio es MyManageRH.
 
-- **Personas que prestan el servicio:** Facundo Scandroli y Luciano Scandroli.
+- **Prestador del servicio:** MyManageRH.
 - **CUIT:** no corresponde, porque no se identifica una sociedad ni entidad jurídica como titular.
 - **Domicilio legal:** no se publica en esta sección; puede consultarse mediante el canal de soporte.
 - **Contacto general y soporte:** MyManageRH.ar@gmail.com.
@@ -247,6 +247,6 @@ La falta de ejercicio de un derecho no implica renuncia. Ninguna parte puede ced
 - **Soporte:** MyManageRH.ar@gmail.com.
 - **Consultas legales:** MyManageRH.ar@gmail.com.
 - **Privacidad:** MyManageRH.ar@gmail.com.
-- **Titulares:** Facundo Scandroli y Luciano Scandroli.
+- **Titular informado:** MyManageRH.
 - **CUIT:** no corresponde a una entidad jurídica identificada.
 - **Domicilio legal:** consultar mediante el canal de soporte.
