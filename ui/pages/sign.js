@@ -3,7 +3,7 @@
  * Flujo: Token → OTP (SMS/Email) → CUIL + Firma → Éxito
  * NO requiere registro ni login.
  */
-import { apiFetch, apiUrl, showError, showToast, confirmAction } from '../common.js?v=148';
+import { apiFetch, apiUrl, showError, showToast, confirmAction, esc } from '../common.js?v=149';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(`#${id}`);
@@ -31,11 +31,12 @@ export async function render(container, params) {
 
   if (!token || token.length < 32) {
     container.innerHTML = `
-      <section class="card sign-shell">
+      <section class="sign-message-shell">
+        <div class="sign-message-icon" aria-hidden="true">!</div>
+        <p class="section-label">Firma electrónica</p>
         <h1 class="card-title mb-8">Enlace inválido</h1>
-        <div class="error mb-16">El enlace de firma no es válido o está incompleto.</div>
-        <p class="small-muted mb-16">Usá el enlace que recibiste por correo o solicitá uno nuevo a tu empresa.</p>
-        <a class="link" href="#/select-role">Volver al inicio</a>
+        <p class="small-muted mb-24">El enlace no es válido o está incompleto. Usá el enlace que recibiste por correo o solicitá uno nuevo a tu empresa.</p>
+        <a class="btn btn-secondary" href="#/select-role">Volver al inicio</a>
       </section>
     `;
     return;
@@ -46,16 +47,14 @@ export async function render(container, params) {
   
   if (!user) {
     container.innerHTML = `
-      <section class="card sign-shell text-center p-48">
-        <div class="text-4xl mb-24">🔐</div>
-        <h1 class="card-title mb-16">Acceso Restringido</h1>
-        <div class="notice-panel warning mb-24">
-          Usted no está registrado en la plataforma.
-        </div>
-        <p class="mb-32 text-slate-600">Para firmar este recibo, primero creá tu cuenta. Luego volverás automáticamente aquí para continuar.</p>
-        <div class="flex-center gap-16">
-          <a href="#/auth?role=empleado&redirect=${redirectToSign}" class="btn btn-primary px-32">Crear cuenta</a>
-          <a href="#/login?role=empleado&redirect=${redirectToSign}" class="btn btn-secondary px-32">Ya tengo cuenta</a>
+      <section class="sign-message-shell">
+        <div class="sign-message-icon" aria-hidden="true">01</div>
+        <p class="section-label">Firma electrónica</p>
+        <h1 class="card-title mb-12">Iniciá sesión para continuar</h1>
+        <p class="small-muted mb-24">Accedé con tu cuenta de empleado. Después volverás automáticamente a este documento para firmarlo.</p>
+        <div class="sign-message-actions">
+          <a href="#/auth?role=empleado&redirect=${redirectToSign}" class="btn btn-primary">Crear cuenta</a>
+          <a href="#/login?role=empleado&redirect=${redirectToSign}" class="btn btn-secondary">Ya tengo cuenta</a>
         </div>
       </section>
     `;
@@ -70,15 +69,14 @@ export async function render(container, params) {
     // Check if user is the correct recipient
     if (user.employee_id && tokenData.employee_id && user.employee_id !== tokenData.employee_id) {
        container.innerHTML = `
-        <section class="card sign-shell text-center p-48">
-          <div class="text-4xl mb-24">🚫</div>
-          <h1 class="card-title mb-16">Identidad Incorrecta</h1>
-          <div class="notice-panel error mb-24">
-            Este enlace de firma pertenece a otro empleado. No puedes firmar documentos que no sean tuyos.
-          </div>
-          <p class="mb-32 text-slate-600">Estás logueado como <strong>${user.full_name}</strong>.</p>
-          <div class="flex-center gap-16">
-            <button class="btn btn-secondary" onclick="logout()">Cerrar sesión e ingresar con otra cuenta</button>
+        <section class="sign-message-shell">
+          <div class="sign-message-icon sign-message-icon--warning" aria-hidden="true">!</div>
+          <p class="section-label">Verificación de identidad</p>
+          <h1 class="card-title mb-12">Este documento pertenece a otra cuenta</h1>
+          <p class="small-muted mb-8">El enlace de firma pertenece a otro empleado. Por seguridad, solo podés firmar tus propios documentos.</p>
+          <p class="small-muted mb-24">Sesión iniciada como <strong>${esc(user.full_name)}</strong>.</p>
+          <div class="sign-message-actions">
+            <button class="btn btn-secondary" onclick="logout()">Cerrar sesión</button>
             <a href="#/empleado/recibos" class="btn btn-primary">Ir a mis recibos</a>
           </div>
         </section>
@@ -94,43 +92,41 @@ export async function render(container, params) {
   // ─── Shell ───
   container.innerHTML = `
     <section class="sign-shell-unified" id="signCard">
-      <div class="sign-header mb-32">
-        <h1 class="card-title sign-title">Revisión y Firma Digital</h1>
-        <div id="signTokenNotice" class="small-muted sign-token-notice mt-8"></div>
-      </div>
+      <header class="sign-page-header">
+        <div>
+          <p class="section-label">Firma electrónica segura</p>
+          <h1 class="sign-page-title">Revisá y firmá tu documento</h1>
+          <p id="signTokenNotice" class="sign-page-subtitle"></p>
+        </div>
+        <div class="sign-assurance"><span class="sign-assurance-dot"></span> Conexión protegida</div>
+      </header>
 
-      <div id="signError" class="hidden mt-16 mb-16"></div>
+      <div id="signError" class="hidden sign-feedback" role="alert"></div>
 
       <!-- STEP 0: OTP Verification (shown first) -->
-      <div id="signOtpStep" class="hidden mb-32">
-        <div class="card p-24" style="max-width: 480px; margin: 0 auto;">
-          <div class="flex items-center gap-12 mb-16">
-            <span class="text-2xl">🔐</span>
-            <h3 class="font-bold" style="margin:0">Verificar tu identidad</h3>
+      <div id="signOtpStep" class="hidden sign-otp-card">
+        <div class="sign-section-heading">
+          <span class="sign-step-number">1</span>
+          <div>
+            <h2>Confirmá tu identidad</h2>
+            <p class="small-muted" id="otpChannelHint">Enviamos un código de verificación</p>
           </div>
+        </div>
+        <p class="small-muted sign-otp-destination">Al contacto registrado <strong id="otpDestHint"></strong></p>
 
-          <p class="small-muted mb-8" id="otpChannelHint">Enviamos un código de verificación</p>
-          <p class="small-muted mb-16">al número <strong id="otpDestHint"></strong></p>
+        <div class="sign-otp-controls">
+          <input id="signOtpCode" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code"
+                 class="input sign-otp-input" placeholder="000000" aria-label="Código de verificación de seis dígitos" />
+          <button id="signVerifyOtp" class="btn btn-primary">Validar código</button>
+        </div>
 
-          <div class="flex gap-8 mb-16">
-            <input id="signOtpCode" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code"
-                   class="input text-center text-xl font-mono tracking-widest"
-                   placeholder="000000" style="letter-spacing: 0.5em; font-size: 24px; text-align: center;" />
-            <button id="signVerifyOtp" class="btn btn-primary">Validar</button>
-          </div>
-
-          <div id="otpStatus" class="mb-12 hidden"></div>
-
-          <div class="flex gap-16 items-center">
-            <button id="signResendOtp" class="link small" disabled>Reenviar código (<span id="resendTimer">60</span>s)</button>
-            <button id="signFallbackChannel" class="link small hidden">📧 Validar por Email</button>
-          </div>
-
-          <div id="otpNoContact" class="hidden mt-16">
-            <div class="notice-panel warning">
-              No hay teléfono ni email registrado en tu legajo. Contactá a RRHH para actualizar tus datos.
-            </div>
-          </div>
+        <div id="otpStatus" class="hidden sign-feedback" role="alert"></div>
+        <div class="sign-otp-links">
+          <button id="signResendOtp" class="link small" disabled>Reenviar código (<span id="resendTimer">60</span>s)</button>
+          <button id="signFallbackChannel" class="link small hidden">Validar por Email</button>
+        </div>
+        <div id="otpNoContact" class="hidden notice-panel warning mt-16">
+          No hay teléfono ni email registrado en tu legajo. Contactá a RRHH para actualizar tus datos.
         </div>
       </div>
 
@@ -140,84 +136,86 @@ export async function render(container, params) {
 
           <!-- Column 1: Document View -->
           <div class="sign-pdf-column">
-             <div class="sign-pdf-viewer">
-                <div class="sign-pdf-header flex-between">
-                  <span>Documento a firmar</span>
-                  <div id="signStatus" class="sign-otp-status-badge sign-otp-success">Identidad Verificada ✓</div>
-                </div>
-                <div id="pdfViewerContainer" class="sign-pdf-iframe-unified" style="overflow-y: auto; background: #525659; display: flex; flex-direction: column; align-items: center; padding: 15px 0; gap: 15px;"></div>
-                <iframe id="signPdfIframe" class="sign-pdf-iframe-unified hidden"></iframe>
-             </div>
+            <div class="sign-pdf-viewer">
+              <div class="sign-pdf-header">
+                <div><span class="section-label">Vista previa</span><h2>Documento a firmar</h2></div>
+                <div id="signStatus" class="sign-otp-status-badge sign-otp-success">Identidad verificada</div>
+              </div>
+              <div id="pdfViewerContainer" class="sign-pdf-pages"></div>
+              <iframe id="signPdfIframe" class="sign-pdf-iframe-unified hidden" title="Documento a firmar"></iframe>
+            </div>
           </div>
 
           <!-- Column 2: Action Sidebar -->
           <aside class="sign-sidebar-sticky">
-
-            <!-- Context Box -->
             <div id="signInfo" class="sign-info-box"></div>
 
             <!-- Signature Section (Unlocked) -->
             <div id="signatureSection" class="card sign-action-card sign-canvas-unlocked">
-              <div class="flex items-center gap-12 mb-16">
-                <span class="text-2xl">✍️</span>
-                <h3 class="font-bold">Estampar Firma</h3>
+              <div class="sign-section-heading">
+                <span class="sign-step-number">2</span>
+                <div><h2>Confirmá y firmá</h2><p class="small-muted">La firma se incorpora al documento.</p></div>
               </div>
 
-              <div class="form-group mb-16">
-                <label>Confirmar CUIL / ID</label>
-                <input id="signCuil" type="text" class="input" placeholder="Sin guiones" inputmode="numeric" />
+              <div class="form-group sign-cuil-field">
+                <label for="signCuil">Confirmá tu CUIL / ID</label>
+                <input id="signCuil" type="text" class="input" placeholder="Ingresá tu número sin guiones" inputmode="numeric" autocomplete="off" />
               </div>
 
-              <div id="storedSigWrap" class="hidden mb-16"></div>
+              <div id="storedSigWrap" class="hidden sign-stored-wrap"></div>
 
-              <div id="canvasSection" class="mb-24">
+              <div id="canvasSection" class="sign-canvas-section">
                 <div class="sign-canvas-wrap">
                   <canvas id="signCanvas" width="620" height="200" class="sign-canvas"></canvas>
                 </div>
-                <div class="flex justify-between mt-8">
-                  <span class="small-muted">Área de firma manual</span>
+                <div class="sign-canvas-toolbar">
+                  <span class="small-muted">Dibujá tu firma en el recuadro</span>
                   <button id="signClear" class="link small">Limpiar</button>
                 </div>
               </div>
 
-              <div class="flex flex-col gap-12">
-                <button id="signSubmit" class="btn btn-primary btn-lg w-full">Finalizar y Firmar Recibo</button>
-                <button id="signReject" class="btn btn-ghost text-danger small">Observar Recibo</button>
+              <div class="sign-submit-actions">
+                <button id="signSubmit" class="btn btn-primary btn-lg w-full">Finalizar y firmar recibo</button>
+                <button id="signReject" class="btn btn-ghost text-danger small">Observar recibo</button>
               </div>
 
-              <textarea id="signRejectReason" class="input hidden mt-12" rows="2" placeholder="Motivo de la observación (mín. 10 carac.)"></textarea>
+              <textarea id="signRejectReason" class="input hidden mt-12" rows="3" placeholder="Contanos el motivo de la observación (mín. 10 caracteres)"></textarea>
             </div>
-
           </aside>
         </div>
       </div>
 
       <!-- Finished States -->
-      <div id="signAlreadySigned" class="hidden" style="max-width: 600px; margin: 0 auto;">
+      <div id="signAlreadySigned" class="hidden sign-finished-state">
         <div class="card sign-state-card sign-state-card-success">
-          <div class="sign-state-title">Firma registrada con éxito</div>
-          <p class="small-muted mb-24">El documento ha sido firmado digitalmente y archivado en tu legajo.</p>
-          <div class="flex gap-12 justify-center">
-            <button id="signDownload" class="btn btn-primary px-32">Descargar PDF</button>
+          <div class="sign-message-icon sign-message-icon--success" aria-hidden="true">✓</div>
+          <p class="section-label">Operación completada</p>
+          <h2 class="sign-state-title">Firma registrada con éxito</h2>
+          <p class="small-muted mb-24">El documento fue firmado digitalmente y archivado en tu legajo.</p>
+          <div class="sign-message-actions">
+            <button id="signDownload" class="btn btn-primary">Descargar documento</button>
+            <a class="btn btn-secondary" href="#/empleado/recibos">Ir a mis recibos</a>
           </div>
-
-          <a class="btn btn-ghost w-full mt-16" href="#/select-role">Salir del portal</a>
         </div>
       </div>
 
-      <div id="signAlreadyRejected" class="hidden text-center" style="max-width: 400px; margin: 0 auto;">
-        <div class="card p-32">
-           <div class="sign-state-title">Recibo observado</div>
-           <p class="small-muted">La observación fue comunicada a la empresa.</p>
-           <a class="btn btn-secondary mt-24 w-full" href="#/select-role">Regresar al inicio</a>
+      <div id="signAlreadyRejected" class="hidden sign-finished-state">
+        <div class="card sign-state-card">
+           <div class="sign-message-icon" aria-hidden="true">i</div>
+           <p class="section-label">Documento observado</p>
+           <h2 class="sign-state-title">Recibimos tu observación</h2>
+           <p class="small-muted">La empresa fue informada y podrá revisar el motivo que enviaste.</p>
+           <a class="btn btn-secondary mt-24" href="#/empleado/recibos">Volver a mis recibos</a>
         </div>
       </div>
 
-      <div id="signExpired" class="hidden text-center" style="max-width: 400px; margin: 0 auto;">
-        <div class="card p-32">
-           <div class="sign-state-title">Enlace expirado</div>
+      <div id="signExpired" class="hidden sign-finished-state">
+        <div class="card sign-state-card">
+           <div class="sign-message-icon sign-message-icon--warning" aria-hidden="true">!</div>
+           <p class="section-label">Firma electrónica</p>
+           <h2 class="sign-state-title">Este enlace venció</h2>
            <p class="small-muted mb-24">Este enlace de firma ya no es válido.</p>
-           <a class="btn btn-secondary w-full" href="#/select-role">Volver</a>
+           <a class="btn btn-secondary" href="#/empleado/recibos">Volver a mis recibos</a>
         </div>
       </div>
     </section>
@@ -226,8 +224,8 @@ export async function render(container, params) {
     <div id="sigRequiredModal" class="modal hidden">
       <div class="modal-content modal-sig-required">
         <div class="modal-body p-32 text-center">
-          <span class="sig-required-icon">✍️</span>
-          <h2 class="text-h2 mb-12">Firma Requerida</h2>
+          <span class="sign-message-icon" aria-hidden="true">!</span>
+          <h2 class="text-h2 mb-12">Configurá tu firma</h2>
           <p class="small-muted mb-24">Para firmar este recibo, primero tenés que configurar tu firma digital en tu panel de control.</p>
           <button id="btnGoToDashboard" class="btn btn-primary w-full">Configurar mi firma ahora</button>
           <button id="btnCancelSigModal" class="btn btn-ghost w-full mt-8">Cerrar</button>
@@ -249,7 +247,7 @@ export async function render(container, params) {
     if (tokenInfo.status === 'signed') { el('signAlreadySigned', container).classList.remove('hidden'); bindFinalActions(); return; }
     if (tokenInfo.status === 'rejected') { el('signAlreadyRejected', container).classList.remove('hidden'); return; }
 
-    el('signTokenNotice', container).textContent = `Recibo ${tokenInfo.period} — ${tokenInfo.employee}`;
+    el('signTokenNotice', container).textContent = `Recibo ${tokenInfo.period} · ${tokenInfo.employee}`;
   } catch (err) {
     if (err.status === 404 || err.status === 410) {
       el('signExpired', container).classList.remove('hidden');
@@ -415,26 +413,17 @@ export async function render(container, params) {
 
     for (let pageNum = 0; pageNum < totalPages; pageNum++) {
       const pageDiv = document.createElement('div');
-      pageDiv.style.marginBottom = '15px';
-      pageDiv.style.boxShadow = '0 4px 12px rgba(0,0,0,0.3)';
-      pageDiv.style.backgroundColor = '#fff';
-      pageDiv.style.display = 'flex';
-      pageDiv.style.justifyContent = 'center';
-      pageDiv.style.borderRadius = '4px';
-      pageDiv.style.overflow = 'hidden';
-      pageDiv.style.width = '90%';
-      pageDiv.style.maxWidth = '800px';
+      pageDiv.className = 'sign-document-page';
 
       const img = document.createElement('img');
       img.src = apiUrl(`/api/signature-requests/${token}/page/${pageNum}`);
       img.alt = `Página ${pageNum + 1}`;
-      img.style.width = '100%';
-      img.style.height = 'auto';
-      img.style.display = 'block';
+      img.className = 'sign-document-image';
 
       img.onerror = () => {
         console.error(`Error loading page image ${pageNum}`);
-        pageDiv.innerHTML = `<div style="padding: 20px; color: red; text-align: center; font-weight: 500;">Error al cargar la página ${pageNum + 1}.</div>`;
+        pageDiv.textContent = `No se pudo cargar la página ${pageNum + 1}. Actualizá la página para volver a intentar.`;
+        pageDiv.classList.add('sign-document-page-error');
       };
 
       pageDiv.appendChild(img);
@@ -448,11 +437,12 @@ export async function render(container, params) {
     el('signStatus', container).outerHTML = softMatchBadge;
 
     el('signInfo', container).innerHTML = `
-      <div class="dl-grid">
-        <div class="dl-item"><div class="dl-label">Empleado</div><div class="dl-value">${tokenInfo.employee}</div></div>
-        <div class="dl-item"><div class="dl-label">Período</div><div class="dl-value">${tokenInfo.period}</div></div>
-        <div class="dl-item"><div class="dl-label">Organización</div><div class="dl-value">${tokenInfo.organization_name}</div></div>
-      </div>
+      <div class="sign-info-heading"><span class="section-label">Datos del documento</span></div>
+      <dl class="sign-info-list">
+        <div><dt>Empleado</dt><dd>${esc(tokenInfo.employee)}</dd></div>
+        <div><dt>Período</dt><dd>${esc(tokenInfo.period)}</dd></div>
+        <div><dt>Organización</dt><dd>${esc(tokenInfo.organization_name)}</dd></div>
+      </dl>
     `;
 
     // ─── Signature options: stored signature or manual canvas ───

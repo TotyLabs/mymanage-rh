@@ -6,7 +6,7 @@ import {
   showToast,
   el,
   formatErrorMessage,
-} from '../common.js?v=148';
+} from '../common.js?v=149';
 
 export async function render(container) {
   const state = {
@@ -689,7 +689,7 @@ export async function render(container) {
   });
 
   deleteAccountBtn?.addEventListener('click', async () => {
-    const { confirmAction } = await import('../common.js?v=148');
+    const { confirmAction } = await import('../common.js?v=149');
 
     const confirmed = await confirmAction(
       '¿Estás seguro/a de que querés eliminar tu cuenta? ' +

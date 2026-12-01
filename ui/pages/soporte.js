@@ -2,6 +2,37 @@
  * Página individual de Soporte MyManageRH
  */
 
+export function getInitialSupportRequest(params) {
+  const intent = params?.get?.('motivo') || '';
+  if (intent === 'solicitar_servicio') {
+    return {
+      intent,
+      reason: 'service',
+      subject: 'Demostración de MyManageRH',
+      budget: 'Plataforma',
+      description: 'Quiero solicitar una demostración de la plataforma MyManageRH.',
+    };
+  }
+  if (intent === 'consulta_general') {
+    return {
+      intent,
+      reason: 'support',
+      subject: 'Consulta general — MyManageRH',
+      budget: '',
+      description: '',
+    };
+  }
+  return { intent, reason: 'support', subject: '', budget: '', description: '' };
+}
+
+function escapeAttribute(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
 export function updateServiceRequestFields(form) {
   const reasonSelect = form.querySelector('#supportReason');
   const reason = reasonSelect.value;
@@ -16,8 +47,10 @@ export function updateServiceRequestFields(form) {
   subjectInput.required = !isServiceRequest;
 
   if (isServiceRequest) {
-    subjectInput.dataset.supportPreviousSubject = subjectInput.value;
-    subjectInput.value = 'Solicitud de servicio';
+    if (!Object.hasOwn(subjectInput.dataset, 'supportPreviousSubject')) {
+      subjectInput.dataset.supportPreviousSubject = subjectInput.value;
+    }
+    subjectInput.value = subjectInput.dataset.supportServiceSubject || 'Solicitud de servicio';
   } else if (Object.hasOwn(subjectInput.dataset, 'supportPreviousSubject')) {
     subjectInput.value = subjectInput.dataset.supportPreviousSubject;
     delete subjectInput.dataset.supportPreviousSubject;
@@ -29,7 +62,12 @@ export function updateServiceRequestFields(form) {
   });
 }
 
-export async function render(container) {
+export async function render(container, params) {
+  const initialRequest = getInitialSupportRequest(params);
+  const { intent: supportIntent, reason: initialReason } = initialRequest;
+  const initialName = String(window.__USER_CACHE__?.full_name || '');
+  const cachedEmail = window.__USER_CACHE__?.email || window.__USER_CACHE__?.username || '';
+  const initialEmail = String(cachedEmail).includes('@') ? String(cachedEmail) : '';
   container.innerHTML = `
     <section class="role-select-shell">
       <div class="role-select-intro" style="margin-bottom: 32px;">
@@ -63,7 +101,7 @@ export async function render(container) {
             <select id="supportReason" class="support-input" required aria-controls="supportServiceFields" aria-expanded="false">
               <option value="">Seleccioná un motivo</option>
               <option value="service">Solicitar servicio</option>
-              <option value="support">Soporte técnico o consulta general</option>
+              <option value="support">Consulta general o soporte técnico</option>
             </select>
           </div>
 
@@ -101,12 +139,12 @@ export async function render(container) {
 
           <div class="support-field">
             <label for="supportName" class="support-label">Nombre completo</label>
-            <input type="text" id="supportName" class="support-input" placeholder="Ej: Juan Pérez" required />
+            <input type="text" id="supportName" class="support-input" placeholder="Ej: Juan Pérez" value="${escapeAttribute(initialName)}" required />
           </div>
 
           <div class="support-field">
             <label for="supportEmail" class="support-label">Tu Email / Gmail</label>
-            <input type="email" id="supportEmail" class="support-input" placeholder="Ej: juan@gmail.com" required />
+            <input type="email" id="supportEmail" class="support-input" placeholder="Ej: juan@gmail.com" value="${escapeAttribute(initialEmail)}" required />
           </div>
 
           <div id="supportSubjectField" class="support-field">
@@ -140,6 +178,12 @@ export async function render(container) {
   const supportForm = container.querySelector('#supportForm');
   if (supportForm) {
     const reasonSelect = supportForm.querySelector('#supportReason');
+    reasonSelect.value = initialReason;
+    const subjectInput = supportForm.querySelector('#supportSubject');
+    subjectInput.dataset.supportServiceSubject = initialRequest.subject || 'Solicitud de servicio';
+    if (initialReason === 'support') subjectInput.value = initialRequest.subject;
+    supportForm.querySelector('#supportBudget').value = initialRequest.budget;
+    supportForm.querySelector('#supportDesc').value = initialRequest.description;
     updateServiceRequestFields(supportForm);
     reasonSelect.addEventListener('change', () => updateServiceRequestFields(supportForm));
 
@@ -152,12 +196,12 @@ export async function render(container) {
       const desc = container.querySelector('#supportDesc').value.trim();
       const requestDetails = reasonSelect.value === 'service'
         ? [
-          'Motivo de contacto: Solicitar servicio',
+          `Motivo de contacto: ${supportIntent === 'solicitar_servicio' ? 'Solicitar una demostración de MyManageRH' : 'Solicitar servicio'}`,
           `Convenio: ${supportForm.querySelector('#supportAgreement').value.trim()}`,
           `Cantidad de personal: ${supportForm.querySelector('#supportEmployeeCount').value}`,
           `Presupuesto para: ${supportForm.querySelector('#supportBudget').value}`,
         ].join('\n')
-        : 'Motivo de contacto: Soporte técnico o consulta general';
+        : 'Motivo de contacto: Consulta general';
 
       const body = `Nombre: ${name}\nEmail de contacto: ${email}\n${requestDetails}\n\n${desc}`;
       const targetEmail = 'mymanagerh.ar@gmail.com';

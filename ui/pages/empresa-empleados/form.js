@@ -1,4 +1,4 @@
-import { apiFetch, el, showToast, validateCuil, closeModal } from '../../common.js?v=148';
+import { apiFetch, el, showToast, validateCuil, closeModal } from '../../common.js?v=149';
 
 export function initEmployeeForm(container, { onSave }) {
   const fields = {

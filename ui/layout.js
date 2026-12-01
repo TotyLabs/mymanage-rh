@@ -1,4 +1,4 @@
-import { logoutSession, showToast } from './common.js?v=148';
+import { logoutSession, showToast } from './common.js?v=149';
 
 /* ==========================================================================
    Shell de la aplicación

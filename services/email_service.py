@@ -18,6 +18,8 @@ from email.header import Header
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from html import escape as escape_html
+import re
 from typing import Any, Dict, Optional, List, Union
 
 import aiosmtplib
@@ -28,6 +30,8 @@ import config
 
 
 class EmailService:
+    BRAND_COLOR = "#3440b8"
+
     def __init__(self):
         self.mode = getattr(config, "EMAIL_MODE", "console").lower()
 
@@ -75,6 +79,7 @@ class EmailService:
         from_address: Optional[str] = None,
         attachments: Optional[List[Dict[str, Any]]] = None,
     ) -> Union[MIMEText, MIMEMultipart]:
+        body_html = self._apply_brand_layout(body_html)
         body_html = body_html.encode("utf-8", errors="replace").decode("utf-8")
 
         if attachments:
@@ -97,6 +102,37 @@ class EmailService:
             msg["Reply-To"] = reply_to
 
         return msg
+
+    @classmethod
+    def _apply_brand_layout(cls, body_html: str) -> str:
+        body_match = re.search(r"<body\b[^>]*>([\s\S]*?)</body\s*>", body_html, re.IGNORECASE)
+        content = body_match.group(1).strip() if body_match else body_html.strip()
+        return f"""<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f4f6fa;color:#172033;font-family:Arial,Helvetica,sans-serif;line-height:1.6">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f4f6fa">
+    <tr><td align="center" style="padding:32px 16px">
+      <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px">
+        <tr><td style="padding:0 0 16px">
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+            <tr>
+              <td width="34" height="34" align="center" valign="middle" style="width:34px;height:34px;border-radius:8px;background:{cls.BRAND_COLOR};color:#fff;font-size:19px;font-weight:bold">M</td>
+              <td style="padding-left:10px;color:#172033;font-size:17px;font-weight:bold;letter-spacing:-.3px">MyManageRH</td>
+            </tr>
+          </table>
+        </td></tr>
+        <tr><td style="padding:28px 32px;border:1px solid #dde2ec;border-radius:12px;background:#fff">
+          {content}
+        </td></tr>
+        <tr><td align="center" style="padding:18px 12px;color:#5b677e;font-size:12px">
+          MyManageRH · Gestión laboral y documental
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>"""
 
     def _log_email(self, to: str, subject: str, body_html: str):
         logger.info(
@@ -294,29 +330,33 @@ class EmailService:
 
         _base = config._detect_ngrok_url() or config.BASE_PUBLIC_URL
         pixel_url = f"{_base}/api/mail/open/{tracking_token}"
-        pixel_tag = f'<img src="{pixel_url}" width="1" height="1" style="display:none;"/>'
-
-        period_line = f'<p style="margin:4px 0;"><strong>Periodo:</strong> {period}</p>' if period else ""
+        safe_employee_name = escape_html(employee_name)
+        safe_organization_name = escape_html(organization_name)
+        safe_period_line = escape_html(period) if period else None
+        period_line = f'<p style="margin:4px 0;"><strong>Período:</strong> {safe_period_line}</p>' if safe_period_line else ""
+        safe_signature_link = escape_html(signature_link, quote=True)
+        safe_pixel_url = escape_html(pixel_url, quote=True)
+        pixel_tag = f'<img src="{safe_pixel_url}" width="1" height="1" style="display:none;" alt=""/>'
 
         body_html = f"""
         <html>
         <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <p style="font-size: 16px;">Hola {employee_name},</p>
-            <p>Tienes un recibo de sueldo pendiente de firma.</p>
+            <p style="font-size: 16px;">Hola {safe_employee_name},</p>
+            <p>Tenés un recibo de sueldo pendiente de firma.</p>
 
-            <div style="background: #f8f9fa; border-left: 4px solid #2563eb; padding: 12px 16px; border-radius: 4px; margin: 16px 0;">
-                <p style="margin:4px 0;"><strong>Empresa:</strong> {organization_name}</p>
+            <div style="background: #f5f7fa; border: 1px solid #dde2ec; padding: 14px 16px; border-radius: 8px; margin: 16px 0;">
+                <p style="margin:4px 0;"><strong>Empresa:</strong> {safe_organization_name}</p>
                 {period_line}
             </div>
 
-            <p>Accede al siguiente enlace para revisarlo y firmarlo:</p>
+            <p>Ingresá al siguiente enlace para revisarlo y firmarlo:</p>
 
             <p style="text-align: center; margin: 24px 0;">
-                <a href="{signature_link}" style="display: inline-block; padding: 12px 28px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">👉 Firmar Recibo</a>
+                <a href="{safe_signature_link}" style="display: inline-block; padding: 12px 28px; background-color: {self.BRAND_COLOR}; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">Revisar y firmar recibo</a>
             </p>
 
             <p style="font-size: 13px; color: #666;">Alternativamente, copia y pega este enlace en tu navegador:<br>
-            <span style="color: #2563eb;">{signature_link}</span></p>
+            <span style="color: {self.BRAND_COLOR};">{safe_signature_link}</span></p>
 
             <p style="font-size: 13px; color: #888; margin-top: 16px;">Este enlace es personal, seguro y expira automáticamente.</p>
 
@@ -337,21 +377,22 @@ class EmailService:
         )
 
     async def send_verification_otp_email(self, to: str, code: str, organization_name: str):
+        safe_organization_name = escape_html(organization_name)
         subject = f"Código de verificación — {organization_name}"
 
         body_html = f"""
         <html>
         <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
             <div style="text-align: center; margin-bottom: 24px;">
-                <h2 style="color: #1d4ed8; margin: 0;">Verificación de Identidad</h2>
-                <p style="color: #666; font-size: 14px;">{organization_name}</p>
+                <h2 style="color: #3440b8; margin: 0;">Verificación de identidad</h2>
+                <p style="color: #666; font-size: 14px;">{safe_organization_name}</p>
             </div>
 
             <p>Hola,</p>
-            <p>Has solicitado un código de verificación para acceder a la firma de tu recibo de sueldo.</p>
+            <p>Solicitaste un código de verificación para acceder a la firma de tu recibo de sueldo.</p>
 
-            <div style="background: #f1f5f9; border-radius: 8px; padding: 24px; text-align: center; margin: 24px 0;">
-                <span style="font-family: monospace; font-size: 32px; font-weight: bold; letter-spacing: 4px; color: #0f172a;">{code}</span>
+            <div style="background: #f1f3fd; border: 1px solid #c9cff3; border-radius: 8px; padding: 24px; text-align: center; margin: 24px 0;">
+                <span style="font-family: monospace; font-size: 32px; font-weight: bold; letter-spacing: 4px; color: #3440b8;">{code}</span>
             </div>
 
             <p style="font-size: 14px; color: #666;">Este código es válido por 10 minutos. No lo compartas con nadie.</p>
@@ -375,6 +416,9 @@ class EmailService:
         sender_name: str,
         message_preview: str,
     ):
+        safe_sender_name = escape_html(sender_name)
+        safe_organization_name = escape_html(organization_name)
+        safe_message_preview = escape_html(message_preview)
         subject = f"Nueva notificación de {sender_name} - {organization_name}"
 
         valid_emails = [email for email in to_emails if email]
@@ -386,16 +430,16 @@ class EmailService:
         <html>
         <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
             <p style="font-size: 16px;">Hola,</p>
-            <p><strong>{sender_name}</strong> ha enviado una nueva notificación a la empresa <strong>{organization_name}</strong> a través de {config.SYSTEM_NAME}.</p>
+            <p><strong>{safe_sender_name}</strong> ha enviado una nueva notificación a la empresa <strong>{safe_organization_name}</strong> a través de {escape_html(config.SYSTEM_NAME)}.</p>
 
-            <div style="background: #f8f9fa; border-left: 4px solid #2563eb; padding: 12px 16px; border-radius: 4px; margin: 16px 0;">
-                <p style="margin:0; font-style: italic; color: #555;">"{message_preview}..."</p>
+            <div style="background: #f5f7fa; border: 1px solid #dde2ec; padding: 14px 16px; border-radius: 8px; margin: 16px 0;">
+                <p style="margin:0; font-style: italic; color: #555;">"{safe_message_preview}..."</p>
             </div>
 
             <p>Por favor, ingresá al dashboard de la empresa para ver el mensaje completo y los archivos adjuntos si los hubiera.</p>
 
             <p style="text-align: center; margin: 24px 0;">
-                <a href="{config.BASE_PUBLIC_URL}/ui/#/empresa/dashboard" style="display: inline-block; padding: 12px 28px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">Ver Notificación</a>
+                <a href="{escape_html(config.BASE_PUBLIC_URL, quote=True)}/ui/#/empresa/dashboard" style="display: inline-block; padding: 12px 28px; background-color: {self.BRAND_COLOR}; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">Ver notificación</a>
             </p>
 
             <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
@@ -416,22 +460,24 @@ class EmailService:
         sender_name: str,
         message_preview: str,
     ):
+        safe_sender_name = escape_html(sender_name)
+        safe_message_preview = escape_html(message_preview)
         subject = f"Nueva notificación de {sender_name} - {organization_name}"
 
         body_html = f"""
         <html>
         <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
             <p style="font-size: 16px;">Hola,</p>
-            <p><strong>{sender_name}</strong> te ha enviado una nueva notificación a través de {config.SYSTEM_NAME}.</p>
+            <p><strong>{safe_sender_name}</strong> te ha enviado una nueva notificación a través de {escape_html(config.SYSTEM_NAME)}.</p>
 
-            <div style="background: #f8f9fa; border-left: 4px solid #2563eb; padding: 12px 16px; border-radius: 4px; margin: 16px 0;">
-                <p style="margin:0; font-style: italic; color: #555;">"{message_preview}..."</p>
+            <div style="background: #f5f7fa; border: 1px solid #dde2ec; padding: 14px 16px; border-radius: 8px; margin: 16px 0;">
+                <p style="margin:0; font-style: italic; color: #555;">"{safe_message_preview}..."</p>
             </div>
 
             <p>Ingresá al dashboard de empleado para ver el mensaje completo y los archivos adjuntos si los hubiera.</p>
 
             <p style="text-align: center; margin: 24px 0;">
-                <a href="{config.BASE_PUBLIC_URL}/ui/#/empleado/recibos" style="display: inline-block; padding: 12px 28px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">Ver Notificación</a>
+                <a href="{escape_html(config.BASE_PUBLIC_URL, quote=True)}/ui/#/empleado/recibos" style="display: inline-block; padding: 12px 28px; background-color: {self.BRAND_COLOR}; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">Ver notificación</a>
             </p>
 
             <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
@@ -453,19 +499,19 @@ class EmailService:
         <html>
         <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
             <div style="text-align: center; margin-bottom: 24px;">
-                <h2 style="color: #1d4ed8; margin: 0;">Restablecer contraseña</h2>
+                <h2 style="color: #3440b8; margin: 0;">Restablecer contraseña</h2>
                 <p style="color: #666; font-size: 14px;">{brand_name}</p>
             </div>
 
             <p>Hola,</p>
-            <p>Recibimos una solicitud para restablecer tu contraseña. Ingresá el siguiente código de seguridad en la pantalla de recuperación:</p>
+            <p>Recibimos una solicitud para restablecer tu contraseña. Ingresá este código de seguridad en la pantalla de recuperación:</p>
 
-            <div style="background: #f1f5f9; border-radius: 8px; padding: 24px; text-align: center; margin: 24px 0;">
-                <span style="font-family: monospace; font-size: 32px; font-weight: bold; letter-spacing: 4px; color: #0f172a;">{code}</span>
+            <div style="background: #f1f3fd; border: 1px solid #c9cff3; border-radius: 8px; padding: 24px; text-align: center; margin: 24px 0;">
+                <span style="font-family: monospace; font-size: 32px; font-weight: bold; letter-spacing: 4px; color: #3440b8;">{code}</span>
             </div>
 
-            <div style="background: #fef3cd; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 4px; margin: 16px 0;">
-                <p style="margin: 0; font-size: 13px; color: #92400e;">
+            <div style="background: #fff1d6; border: 1px solid #f2d49b; padding: 12px 16px; border-radius: 8px; margin: 16px 0;">
+                <p style="margin: 0; font-size: 13px; color: #6f4200;">
                     ⏱️ Este código es válido por <strong>{ttl} minutos</strong> y solo puede usarse una vez.
                 </p>
             </div>

@@ -1,4 +1,4 @@
-import { el, formatCuil, navigate, Store } from '../../common.js?v=148';
+import { el, formatCuil, navigate, Store } from '../../common.js?v=149';
 import { createStatusBadge } from '../../utils-ui.js';
 import { LABELS } from '../../constants.js';
 

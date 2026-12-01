@@ -267,11 +267,11 @@ async def reset_clave_empresa(
         body_html = f"""
         <html>
         <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <h2 style="color: #1d4ed8;">Clave de Acceso Restablecida</h2>
+            <h2 style="color: #3440b8;">Clave de acceso restablecida</h2>
             <p>Tu clave de empresa anterior ha sido revocada por seguridad.</p>
             <p>Tu <strong>nueva Clave de Acceso</strong> es:</p>
-            <div style="background: #f1f5f9; border-radius: 8px; padding: 24px; text-align: center; margin: 24px 0;">
-                <span style="font-family: monospace; font-size: 24px; font-weight: bold; letter-spacing: 2px; color: #0f172a;">{raw_key}</span>
+            <div style="background: #f1f3fd; border: 1px solid #c9cff3; border-radius: 8px; padding: 24px; text-align: center; margin: 24px 0;">
+                <span style="font-family: monospace; font-size: 24px; font-weight: bold; letter-spacing: 2px; color: #3440b8;">{raw_key}</span>
             </div>
             <p>Usa esta nueva clave para ingresar al sistema.</p>
         </body>

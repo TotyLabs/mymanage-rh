@@ -1,4 +1,4 @@
-import { apiFetch, showError, showSuccess, withLoader } from '../common.js?v=148';
+import { apiFetch, showError, showSuccess, withLoader } from '../common.js?v=149';
 import { TOS_CONTENT_SHA256, TOS_VERSION } from '../constants.js?v=125';
 
 function el(id, ctx = document) {

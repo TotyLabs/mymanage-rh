@@ -9,7 +9,7 @@ import {
   openModal,
   closeModal,
   Store
-} from '../../common.js?v=148';
+} from '../../common.js?v=149';
 import { LABELS, ROUTES } from '../../constants.js';
 import { renderEmployeesTable } from './table.js';
 import { initEmployeeForm } from './form.js';

@@ -1,5 +1,5 @@
-import { renderLayout, bindHeader } from './layout.js?v=148';
-import { initRouter } from './router.js?v=148';
+import { renderLayout, bindHeader } from './layout.js?v=149';
+import { initRouter } from './router.js?v=149';
 
 document.addEventListener('DOMContentLoaded', () => {
   const app = document.getElementById('app');

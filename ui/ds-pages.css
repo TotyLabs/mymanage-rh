@@ -138,10 +138,238 @@
 /* --------------------------------------------------------------------------
    Firma
    -------------------------------------------------------------------------- */
+.sign-shell-unified {
+  width: min(100%, 1360px);
+  max-width: 1360px;
+  padding: clamp(20px, 3vw, 40px);
+}
+
+.sign-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 auto 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sign-page-header .section-label,
+.sign-pdf-header .section-label,
+.sign-info-heading .section-label {
+  margin: 0 0 6px;
+  color: var(--brand-700);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.sign-page-title {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.sign-page-subtitle {
+  margin: 6px 0 0;
+  color: var(--slate-500);
+  font-size: var(--text-label);
+}
+
+.sign-assurance {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-pill);
+  background: var(--success-bg);
+  color: var(--success-solid);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sign-assurance-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success-text);
+}
+
+.sign-feedback {
+  max-width: 720px;
+  margin: 0 auto 20px;
+}
+
+.sign-otp-card {
+  width: min(100%, 560px);
+  margin: 32px auto;
+  padding: clamp(20px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.sign-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.sign-section-heading h2 {
+  margin: 0;
+  font-size: var(--text-h3);
+}
+
+.sign-section-heading p {
+  margin: 4px 0 0;
+}
+
+.sign-step-number {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-50);
+  color: var(--brand-800);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
+.sign-otp-destination { margin: 0 0 14px; }
+.sign-otp-controls { display: flex; gap: 10px; }
+.sign-otp-input { max-width: 240px; text-align: center; font-family: var(--font-mono); letter-spacing: 0.35em; font-size: 20px; }
+.sign-otp-links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+.sign-otp-links button { min-height: 36px; }
+
 .sign-sidebar-sticky { top: calc(var(--nav-height) + 16px); }
 .sign-pdf-iframe-unified { height: calc(100dvh - 200px); }
 .sign-pdf-viewer { border-radius: var(--radius-lg); }
 .sign-canvas-container, .signature-canvas-container { border-radius: var(--radius-lg); }
+
+.sign-pdf-viewer {
+  min-height: 0;
+  border-color: var(--line);
+  background: var(--slate-100);
+}
+
+.sign-pdf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.sign-pdf-header h2 {
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.sign-pdf-header .section-label { display: block; }
+
+.sign-pdf-pages {
+  display: flex;
+  max-height: calc(100dvh - 210px);
+  min-height: 560px;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  overflow: auto;
+  padding: 20px;
+  background: var(--slate-100);
+}
+
+.sign-document-page {
+  display: flex;
+  width: min(100%, 900px);
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  box-shadow: var(--shadow-md);
+}
+
+.sign-document-image { display: block; width: 100%; height: auto; }
+.sign-document-page-error { min-height: 140px; align-items: center; padding: 24px; color: var(--error-text); }
+
+.sign-info-box {
+  padding: 18px 20px;
+  border-color: var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.sign-info-list { display: grid; gap: 12px; margin: 0; }
+.sign-info-list > div { display: grid; grid-template-columns: minmax(88px, 0.7fr) 1.3fr; gap: 12px; }
+.sign-info-list dt { color: var(--slate-500); font-size: var(--text-caption); }
+.sign-info-list dd { margin: 0; color: var(--ink); font-size: var(--text-label); font-weight: 600; overflow-wrap: anywhere; }
+
+.sign-action-card {
+  padding: 22px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.sign-action-card .sign-section-heading { margin-bottom: 22px; }
+.sign-cuil-field { margin-bottom: 20px; }
+.sign-stored-wrap { margin-bottom: 20px; }
+.sign-stored-wrap > .card { padding: 16px; border-radius: var(--radius-md); background: var(--slate-50); }
+.sign-stored-wrap label { color: var(--ink); font-size: var(--text-label); }
+.sign-stored-wrap .small-muted { line-height: 1.45; }
+.sign-stored-wrap img { max-height: 96px !important; }
+.sign-canvas-section { margin: 0 0 22px; }
+.sign-canvas-wrap { border-color: var(--line-strong); border-radius: var(--radius-md); }
+.sign-canvas { min-height: 110px; touch-action: none; }
+.sign-canvas-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.sign-submit-actions { display: grid; gap: 8px; }
+.sign-submit-actions .btn { min-height: 46px; }
+
+.sign-finished-state,
+.sign-message-shell {
+  width: min(100%, 620px);
+  margin: clamp(28px, 8vh, 80px) auto;
+}
+
+.sign-message-shell,
+.sign-state-card {
+  padding: clamp(24px, 5vw, 48px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  text-align: center;
+}
+
+.sign-message-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-50);
+  color: var(--brand-700);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.sign-message-icon--success { background: var(--success-bg); color: var(--success-text); }
+.sign-message-icon--warning { background: var(--warning-bg); color: var(--warning-text); }
+.sign-message-shell .section-label,
+.sign-state-card .section-label { margin-bottom: 8px; }
+.sign-message-shell .card-title { font-size: clamp(22px, 4vw, 28px); }
+.sign-message-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.sign-state-card { margin: 0; }
+.sign-state-card-success { border-color: var(--success-border); }
+.sign-state-title { margin: 0 0 10px; font-size: var(--text-h2); }
 
 /* Sin franja de color lateral: el estado verificado cambia el borde completo */
 .sign-action-card { border-left: 1px solid var(--line); }
@@ -155,7 +383,47 @@
 
 @media (max-width: 1023.98px) {
   .sign-sidebar-sticky { position: static; }
-  .sign-pdf-iframe-unified { height: 60dvh; min-height: 360px; }
+  .sign-pdf-pages { max-height: 68dvh; min-height: 420px; }
+  .sign-pdf-iframe-unified { height: 68dvh; min-height: 420px; }
+}
+
+@media (max-width: 640px) {
+  .sign-shell-unified { padding: 20px 0; }
+  .sign-page-header { align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+  .sign-page-title { font-size: 25px; }
+  .sign-grid { gap: 16px; }
+  .sign-pdf-header { align-items: flex-start; flex-direction: column; padding: 14px 16px; }
+  .sign-pdf-pages { min-height: 320px; padding: 12px; }
+  .sign-action-card { padding: 18px; }
+  .sign-otp-controls { align-items: stretch; flex-direction: column; }
+  .sign-otp-input { max-width: none; }
+  .sign-otp-controls .btn { min-height: 44px; }
+  .sign-message-actions { flex-direction: column; }
+  .sign-message-actions .btn { width: 100%; }
+}
+
+.legajo-sign-page { width: min(100%, 1360px); margin: 0 auto; padding: clamp(20px, 3vw, 40px); }
+.legajo-sign-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.8fr); gap: 20px; align-items: start; }
+.legajo-sign-document { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.legajo-sign-document .sign-pdf-header { border-bottom: 1px solid var(--line); }
+.legajo-sign-document iframe { display: block; width: 100%; height: min(72dvh, 900px); min-height: 480px; border: 0; background: var(--slate-100); }
+.legajo-sign-document > .btn { margin: 12px; }
+.legajo-sign-confirm { position: sticky; top: calc(var(--nav-height) + 16px); padding: 22px; }
+.legajo-sign-actions { display: grid; gap: 8px; margin-top: 20px; }
+.legajo-sign-actions .btn { min-height: 44px; }
+.legajo-sign-notice { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px; border: 1px solid var(--info-border); border-radius: var(--radius-lg); background: var(--surface); }
+.legajo-sign-notice h2 { margin: 0 0 4px; font-size: var(--text-h3); }
+.legajo-sign-notice p { margin: 0; }
+
+@media (max-width: 900px) {
+  .legajo-sign-grid { grid-template-columns: 1fr; }
+  .legajo-sign-confirm { position: static; }
+}
+
+@media (max-width: 640px) {
+  .legajo-sign-page { padding: 20px 0; }
+  .legajo-sign-document iframe { min-height: 420px; height: 65dvh; }
+  .legajo-sign-notice { align-items: stretch; flex-direction: column; }
 }
 
 /* --------------------------------------------------------------------------

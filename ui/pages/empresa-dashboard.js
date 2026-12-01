@@ -7,7 +7,7 @@ import {
   confirmAction,
   getApiBase,
   esc,
-} from '../common.js?v=148';
+} from '../common.js?v=149';
 const RECEIPT_PREVIEW_LIMIT = 10;
 
 function el(id, ctx = document) {

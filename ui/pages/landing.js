@@ -24,8 +24,8 @@ export async function render(container) {
           <h1>Soluciones integrales para la gestión de tu personal: 40 años de trayectoria y tecnología propia.</h1>
           <p class="hero-lead">En MyManageRH acompañamos a empresas, pymes y organizaciones de cualquier tamaño o rubro combinando el respaldo profesional de cuatro décadas en materia laboral y contable con una plataforma digital diseñada para ordenar, agilizar y asegurar toda la administración interna de Recursos Humanos. Sabemos que gestionar personas requiere tanto criterio legal y precisión numérica como herramientas modernas que eliminen las demoras administrativas. Por eso, integramos tres soluciones equitativas y complementarias para resolver tus necesidades laborales de punta a punta.</p>
           <div class="hero-actions">
-            <a href="#/soporte" class="btn btn-primary btn-xl">Contactanos</a>
-            <a href="#/soporte" class="btn btn-secondary btn-xl">Solicitar una demostración</a>
+            <a href="#/soporte?motivo=consulta_general" class="btn btn-primary btn-xl">Contactanos</a>
+            <a href="#/soporte?motivo=solicitar_servicio" class="btn btn-secondary btn-xl">Solicitar una demostración</a>
           </div>
         </div>
         <div class="hero-media">
@@ -119,7 +119,7 @@ export async function render(container) {
             <h2>Ordená y simplificá la gestión de tu personal con un equipo que te acompaña en cada paso.</h2>
             <p>Contactanos por correo electrónico para coordinar una reunión personalizada por nuestros servicios de Asesoramiento Laboral y Liquidación Integral de Sueldos, o para solicitar una demostración y acceso a la plataforma digital <strong>MyManageRH</strong>.</p>
           </div>
-          <a href="#/soporte" class="btn btn-primary btn-xl">Contactanos por correo</a>
+          <a href="#/soporte?motivo=consulta_general" class="btn btn-primary btn-xl">Contactanos por correo</a>
         </div>
       </section>
 

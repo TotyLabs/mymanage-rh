@@ -1,4 +1,4 @@
-import { apiFetch, confirmAction, getApiBase, showError, showToast } from '../common.js?v=148';
+import { apiFetch, confirmAction, getApiBase, showError, showToast } from '../common.js?v=149';
 
 function getIdentifier(params) {
   const routePart = decodeURIComponent((location.hash.split('?')[0].split('/').pop() || '').trim());
@@ -48,25 +48,47 @@ async function fetchPendingLegajoPdf(identifier) {
 export async function render(container, params) {
   const identifier = getIdentifier(params);
   container.innerHTML = `
-    <section class="card" style="max-width:1000px;margin:24px auto;padding:24px">
-      <h1 class="card-title mb-8">Firma electrónica de legajo</h1>
-      <p id="legajoSignInfo" class="small-muted mb-16">Cargando solicitud...</p>
-      <div id="legajoSignError" class="hidden mb-16"></div>
-      <div id="legajoSignNoSignature" class="hidden mb-16">
-        <p>Para firmar, primero registrá tu firma en Mi Perfil.</p>
-        <button id="goToSignatureProfile" class="btn btn-secondary" type="button">Ir a Mi Perfil</button>
+    <section class="legajo-sign-page">
+      <header class="sign-page-header">
+        <div>
+          <p class="section-label">Firma electrónica segura</p>
+          <h1 class="sign-page-title">Revisá y firmá tu legajo</h1>
+          <p id="legajoSignInfo" class="sign-page-subtitle">Cargando solicitud...</p>
+        </div>
+        <div class="sign-assurance"><span class="sign-assurance-dot"></span> Conexión protegida</div>
+      </header>
+      <div id="legajoSignError" class="hidden sign-feedback" role="alert"></div>
+      <div id="legajoSignNoSignature" class="hidden legajo-sign-notice">
+        <div>
+          <h2>Configurá tu firma guardada</h2>
+          <p class="small-muted">Para firmar este legajo, primero registrá tu firma desde Mi Perfil.</p>
+        </div>
+        <button id="goToSignatureProfile" class="btn btn-primary" type="button">Ir a Mi Perfil</button>
       </div>
       <div id="legajoSignContent" class="hidden">
-        <p class="mb-12">Revisá el legajo completo. Al confirmar, se aplicará una sola firma electrónica a todas sus páginas.</p>
-        <iframe id="legajoSignPdf" title="Legajo pendiente de firma" style="width:100%;height:65vh;border:1px solid #cbd5e1;border-radius:8px"></iframe>
-        <button id="legajoSignRetryPreview" class="btn btn-secondary mt-8 hidden" type="button">Reintentar vista previa</button>
-        <div class="form-group mt-16">
-          <label for="legajoSignCuil">Confirmá tu CUIL antes de firmar</label>
-          <input id="legajoSignCuil" class="input" type="text" inputmode="numeric" autocomplete="off" maxlength="16" />
-        </div>
-        <div class="flex items-center gap-12 mt-16">
-          <button id="legajoSignSubmit" class="btn btn-primary" type="button" disabled>Confirmar CUIL y firmar legajo</button>
-          <button id="legajoSignBack" class="btn btn-ghost" type="button">Volver a Mis Documentos</button>
+        <div class="legajo-sign-grid">
+          <section class="legajo-sign-document">
+            <div class="sign-pdf-header">
+              <div><span class="section-label">Vista previa</span><h2>Legajo completo</h2></div>
+              <span class="badge neutral">Revisá todas las páginas</span>
+            </div>
+            <iframe id="legajoSignPdf" title="Legajo pendiente de firma"></iframe>
+            <button id="legajoSignRetryPreview" class="btn btn-secondary mt-8 hidden" type="button">Reintentar vista previa</button>
+          </section>
+          <aside class="card legajo-sign-confirm">
+            <div class="sign-section-heading">
+              <span class="sign-step-number">1</span>
+              <div><h2>Confirmá tus datos</h2><p class="small-muted">La firma se aplicará a todas las páginas.</p></div>
+            </div>
+            <div class="form-group">
+              <label for="legajoSignCuil">Tu CUIL</label>
+              <input id="legajoSignCuil" class="input" type="text" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="Ingresá tu CUIL" />
+            </div>
+            <div class="legajo-sign-actions">
+              <button id="legajoSignSubmit" class="btn btn-primary" type="button" disabled>Confirmar y firmar legajo</button>
+              <button id="legajoSignBack" class="btn btn-ghost" type="button">Volver a Mis Documentos</button>
+            </div>
+          </aside>
         </div>
       </div>
     </section>

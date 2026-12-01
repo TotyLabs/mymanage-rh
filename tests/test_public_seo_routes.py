@@ -119,9 +119,9 @@ def test_public_pages_are_prerendered_with_matching_seo_metadata():
         assert response.text.count('rel="canonical"') == 1
         assert response.text.count('name="description"') == 1
         if page_type == "home":
-            assert '<script type="module" src="app.js?v=148"></script>' in response.text
+            assert '<script type="module" src="app.js?v=149"></script>' in response.text
         else:
-            assert '<script type="module" src="/ui/app.js?v=148"></script>' in response.text
+            assert '<script type="module" src="/ui/app.js?v=149"></script>' in response.text
         assert 'lang="es-AR"' in response.text
 
         schema_match = re.search(
@@ -166,18 +166,20 @@ def test_fallback_shell_has_no_public_canonical_and_links_are_crawlable():
     home = client.get("/ui/").text
     assert 'href="/terminos-y-condiciones"' in home
     assert 'href="/politica-de-privacidad"' in home
+    assert 'href="#/soporte?motivo=consulta_general"' in home
+    assert 'href="#/soporte?motivo=solicitar_servicio"' in home
 
     terms = client.get("/terminos-y-condiciones").text
     assert 'href="/politica-de-privacidad"' in terms
     assert 'href="/ui/styles.css' in terms
     assert 'src="/ui/assets/logo/logo-horizontal.svg"' in terms
-    assert 'src="/ui/app.js?v=148"' in terms
+    assert 'src="/ui/app.js?v=149"' in terms
 
     privacy = client.get("/politica-de-privacidad").text
     assert 'href="/terminos-y-condiciones"' in privacy
     assert 'href="/ui/styles.css' in privacy
     assert 'src="/ui/assets/logo/logo-horizontal.svg"' in privacy
-    assert 'src="/ui/app.js?v=148"' in privacy
+    assert 'src="/ui/app.js?v=149"' in privacy
 
 
 def test_landing_prerender_uses_responsive_optimized_images():

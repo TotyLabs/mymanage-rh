@@ -1,12 +1,12 @@
 /**
  * Router con separación de roles y protección de rutas.
  */
-import { getMe, logoutSession } from './common.js?v=148';
-import { tosAcceptance } from './tos-acceptance.js?v=148';
+import { getMe, logoutSession } from './common.js?v=149';
+import { tosAcceptance } from './tos-acceptance.js?v=149';
 import { ROUTES } from './constants.js?v=125';
 import { clearPageSchema, getLegalDocumentRoute, updatePageSeo } from './seo.js?v=20261125';
 
-const VERSION = '148';
+const VERSION = '149';
 
 const loadPage = (page) => import(`./pages/${page}.js?v=${VERSION}`);
 
@@ -265,7 +265,7 @@ export function initRouter() {
 
       // 2.2 Navigation guardrail for employees (Safety check)
       if (user && user.role === 'employee') {
-        const isEmployeeRoute = path.startsWith('#/empleado/') || path === ROUTES.tosGate || isSignRoute(path) || isVerifyRoute(path) || isVerifyAccountRoute(path) || path === '#/empleado/notificaciones' || path.startsWith('#/documentacion') || path === '#/logout';
+        const isEmployeeRoute = path.startsWith('#/empleado/') || path === '#/soporte' || path === ROUTES.tosGate || isSignRoute(path) || isVerifyRoute(path) || isVerifyAccountRoute(path) || path === '#/empleado/notificaciones' || path.startsWith('#/documentacion') || path === '#/logout';
         if (path !== ROUTES.root && (!isEmployeeRoute || path === '#/empleado/' || path === '#/empleado')) {
           location.hash = '#/empleado/recibos';
           return;
@@ -274,7 +274,7 @@ export function initRouter() {
 
       // 2.3 Navigation guardrail for admins
       if (user && user.role === 'admin') {
-        const isAdminRoute = path.startsWith('#/empresa/') || path === '#/dashboard' || path === '#/empresa/notificaciones' || isVerifyAccountRoute(path) || isSignRoute(path) || isVerifyRoute(path) || path.startsWith('#/documentacion') || path === '#/logout';
+        const isAdminRoute = path.startsWith('#/empresa/') || path === '#/soporte' || path === '#/dashboard' || path === '#/empresa/notificaciones' || isVerifyAccountRoute(path) || isSignRoute(path) || isVerifyRoute(path) || path.startsWith('#/documentacion') || path === '#/logout';
         if (path !== ROUTES.root && !isAdminRoute) {
           location.hash = '#/empresa/dashboard';
           return;
@@ -291,7 +291,7 @@ export function initRouter() {
       }
 
       // 2.3 TOS & Onboarding Gate Guard
-      if (user && user.user_status === 'active' && path !== ROUTES.root) {
+      if (user && user.user_status === 'active' && path !== ROUTES.root && path !== '#/soporte') {
         const needsOnboarding = user.role === 'admin' && (!tosAcceptance.check(user) || !user.organization_cuit);
         const needsTos = user.role === 'employee' && !tosAcceptance.check(user);
 

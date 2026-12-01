@@ -2,7 +2,7 @@
  * Reset Password: Consume un token de restablecimiento y establece una nueva contraseña.
  * UX: Validación de contraseña en tiempo real + confirmación.
  */
-import { apiFetch, showError, showSuccess, showToast, withLoader } from '../common.js?v=148';
+import { apiFetch, showError, showSuccess, showToast, withLoader } from '../common.js?v=149';
 
 function el(id, ctx = document) {
   return (ctx || document).querySelector(id.startsWith('#') ? id : `#${id}`);

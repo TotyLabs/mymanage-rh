@@ -1,4 +1,4 @@
-import { apiFetch, el, openModal, closeModal, showError, showToast } from '../../common.js?v=148';
+import { apiFetch, el, openModal, closeModal, showError, showToast } from '../../common.js?v=149';
 import { LABELS } from '../../constants.js';
 
 export async function initSignModal(container, { onSignComplete }) {
