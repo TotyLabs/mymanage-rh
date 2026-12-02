@@ -109,6 +109,7 @@ test('legal documents map to stable canonical URLs and visible text', () => {
   assert.equal(page.url, 'https://mymanagerh.com/politica-de-privacidad');
   assert.equal(page.name, 'Política de Privacidad');
   assert.equal(page.description, 'Texto visible de la política.');
+  assert.equal(page.indexable, false);
   assert.equal(seo.getPublicPageDefinition('#/soporte', params, pageElement({})), null);
 
   const terms = seo.getPublicPageDefinition(
@@ -120,6 +121,7 @@ test('legal documents map to stable canonical URLs and visible text', () => {
     }),
   );
   assert.equal(terms.url, 'https://mymanagerh.com/terminos-y-condiciones');
+  assert.equal(terms.indexable, false);
 });
 
 test('stable legal URLs resolve to the matching documentation route', () => {
@@ -159,6 +161,7 @@ test('authenticated routes remove public structured data and become noindex', ()
     '.hero-copy h1': 'Gestión laboral',
     '.hero-lead': 'Legajos y recibos.',
   });
+
   const params = new URLSearchParams();
 
   seo.updatePageSeo({ path: '#/', params, user: null, pageElement: home });
@@ -184,6 +187,21 @@ test('authenticated routes remove public structured data and become noindex', ()
   assert.equal(document.head.querySelector('meta[name="robots"]').content, 'noindex,follow');
   assert.equal(document.head.querySelector('link[rel="canonical"]'), null);
   assert.equal(document.getElementById('mymanage-schema'), null);
+});
+
+test('legal documents stay noindex after client-side navigation', () => {
+  installDocument();
+  seo.updatePageSeo({
+    path: '#/documentacion',
+    params: new URLSearchParams('docId=tos'),
+    user: null,
+    pageElement: pageElement({
+      '.docs-header h1': 'Términos y Condiciones',
+      '.docs-content p': 'Texto visible de los términos.',
+    }),
+  });
+
+  assert.equal(document.head.querySelector('meta[name="robots"]').content, 'noindex,follow');
 });
 
 test('checked-in prerendered pages match their source modules', () => {

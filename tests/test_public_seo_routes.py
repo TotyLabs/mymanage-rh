@@ -31,11 +31,7 @@ def test_robots_and_sitemap_are_served_at_root():
     root = ET.fromstring(sitemap.content)
     namespace = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     locations = [node.text for node in root.findall("sm:url/sm:loc", namespace)]
-    assert locations == [
-        "https://mymanagerh.com/ui/",
-        "https://mymanagerh.com/terminos-y-condiciones",
-        "https://mymanagerh.com/politica-de-privacidad",
-    ]
+    assert locations == ["https://mymanagerh.com/ui/"]
 
 
 def test_legal_aliases_redirect_to_stable_spa_urls():
@@ -110,7 +106,8 @@ def test_public_pages_are_prerendered_with_matching_seo_metadata():
 
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/html")
-        assert '<meta name="robots" content="index,follow"' in response.text
+        expected_robots = "index,follow" if page_type == "home" else "noindex,follow"
+        assert f'<meta name="robots" content="{expected_robots}"' in response.text
         assert f'<link rel="canonical" href="{canonical}"' in response.text
         assert '<meta property="og:url" content="' + canonical + '"' in response.text
         assert '<meta property="og:image" content="https://mymanagerh.com/ui/assets/social/mymanagerh-social-card.png"' in response.text

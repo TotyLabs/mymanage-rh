@@ -119,7 +119,7 @@ async function renderPage(kind) {
   const title = `${page.name} | MyManageRH`;
   const metadata = [
     `<meta name="description" content="${escapeAttribute(page.description)}" />`,
-    '<meta name="robots" content="index,follow" />',
+    `<meta name="robots" content="${page.indexable === false ? 'noindex,follow' : 'index,follow'}" />`,
     '<meta property="og:type" content="website" />',
     '<meta property="og:site_name" content="MyManageRH" />',
     '<meta property="og:locale" content="es_AR" />',

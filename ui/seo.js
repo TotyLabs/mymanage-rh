@@ -103,6 +103,7 @@ export function getPublicPageDefinition(path, params, pageElement) {
       name,
       description,
       about: { '@id': ORGANIZATION_ID },
+      indexable: false,
     };
   }
 
@@ -199,7 +200,6 @@ export function updatePageSeo({ path, params, user, pageElement }) {
   const title = `${page.name} | MyManageRH`;
   document.title = title;
   getOrCreateMeta('description').content = page.description;
-  robots.content = 'index,follow';
   getOrCreateCanonical().href = page.url;
   getOrCreatePropertyMeta('og:type').content = 'website';
   getOrCreatePropertyMeta('og:site_name').content = 'MyManageRH';
